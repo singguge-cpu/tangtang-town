@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createTangtang } from './character.js';
 import { buildTownWorld } from './townWorld.js';
 import { buildInterior } from './interiors.js';
-import { BUILDINGS, CROPS } from './data.js';
+import { BUILDINGS, CROPS, BARNS, ANIMAL_PRODUCTS } from './data.js';
 
 export class TownEngine {
   constructor(container, gameState, callbacks) {
@@ -74,9 +74,11 @@ export class TownEngine {
     // Input state
     this.keys = new Set();
     this.walkTarget = null;
+    this.cameraMode = 'follow'; // 'follow' | 'overview'
+    this.panTarget = { x: 0, z: 2 };
     this.cameraYaw = 0;
-    this.cameraDistance = 15.5;
-    this.cameraPitch = 0.68;
+    this.cameraDistance = 17.5;
+    this.cameraPitch = 0.72;
     this.isDraggingCamera = false;
     this.lastPointer = { x: 0, y: 0 };
     this.paused = false;
@@ -96,6 +98,27 @@ export class TownEngine {
     this.animate();
   }
 
+  toggleCameraMode() {
+    if (this.currentLocation !== 'outdoor') {
+      this.cameraMode = 'follow';
+      return this.cameraMode;
+    }
+    this.cameraMode = this.cameraMode === 'follow' ? 'overview' : 'follow';
+    if (this.cameraMode === 'overview') {
+      this.panTarget = { x: this.tangtang.group.position.x, z: this.tangtang.group.position.z };
+      this.cameraDistance = 42;
+      this.cameraPitch = 0.92;
+    } else {
+      this.cameraDistance = 17.5;
+      this.cameraPitch = 0.72;
+    }
+    return this.cameraMode;
+  }
+
+  launchHelicopter() {
+    this.townWorld.launchHelicopter();
+  }
+
   bindEvents() {
     window.addEventListener('resize', () => {
       const w = this.container.clientWidth || window.innerWidth;
@@ -109,6 +132,12 @@ export class TownEngine {
       if (this.paused) return;
       const code = e.code;
       this.keys.add(code);
+      if (code === 'Tab') {
+        e.preventDefault();
+        const mode = this.toggleCameraMode();
+        this.callbacks.onCameraModeChange?.(mode);
+        return;
+      }
       if (code === 'KeyE' || code === 'Space') {
         if (this.nearestInteractable) {
           e.preventDefault();
@@ -142,7 +171,7 @@ export class TownEngine {
       const dy = e.clientY - this.lastPointer.y;
       this.lastPointer = { x: e.clientX, y: e.clientY };
       this.cameraYaw -= dx * 0.007;
-      this.cameraPitch = Math.max(0.38, Math.min(1.05, this.cameraPitch + dy * 0.005));
+      this.cameraPitch = Math.max(0.38, Math.min(1.18, this.cameraPitch + dy * 0.005));
     });
 
     window.addEventListener('pointerup', () => {
@@ -153,7 +182,7 @@ export class TownEngine {
       'wheel',
       (e) => {
         if (this.paused) return;
-        this.cameraDistance = Math.max(8, Math.min(24, this.cameraDistance + e.deltaY * 0.01));
+        this.cameraDistance = Math.max(8, Math.min(58, this.cameraDistance + e.deltaY * 0.018));
       },
       { passive: true }
     );
@@ -289,6 +318,8 @@ export class TownEngine {
       this.exitToTown();
     } else if (item.type === 'plot') {
       this.callbacks.onPlotInteract(item.plotIndex, item.x, item.z);
+    } else if (item.type === 'barn') {
+      this.callbacks.onBarnInteract?.(item.barnId, item.x, item.z);
     } else if (item.type === 'villager') {
       this.callbacks.onVillagerTalk?.(item.villagerIndex);
     } else if (item.type === 'action') {
@@ -429,6 +460,23 @@ export class TownEngine {
       return;
     }
 
+    if (best.type === 'barn') {
+      const def = BARNS[best.barnId];
+      const b = this.gameState.state.barns[best.barnId];
+      const prod = ANIMAL_PRODUCTS[def.productId];
+      const feed = CROPS[def.feedItem];
+      let text = '';
+      if (b.state === 'ready') {
+        text = `收获 ${def.yieldQty} 份 ${prod.emoji} ${prod.name}！`;
+      } else if (b.state === 'idle') {
+        text = `投喂 ${def.feedQty} 份 ${feed.emoji} ${feed.name} 给 ${def.emoji} ${def.name}`;
+      } else {
+        text = `${def.emoji} ${def.name} 生产中（${Math.round(b.progress * 100)}%）`;
+      }
+      this.callbacks.onPromptUpdate({ text, item: best });
+      return;
+    }
+
     if (best.type === 'plot') {
       const plot = this.gameState.state.farmPlots[best.plotIndex];
       let text = '';
@@ -436,8 +484,11 @@ export class TownEngine {
         text = `开垦新农田（消耗 ${plot.unlockCost} 金币）`;
       } else if (!plot.cropId) {
         const seed = CROPS[this.gameState.state.selectedSeed];
-        const count = this.gameState.state.seeds[seed.id] || 0;
-        text = count > 0 ? `种下 ${seed.emoji} ${seed.name}（剩余 ${count}）` : `${seed.name}种子不足，去杂货铺买吧`;
+        const count = seed.seedCost === 0 ? '无限' : this.gameState.state.seeds[seed.id] || 0;
+        text =
+          seed.seedCost === 0 || count > 0
+            ? `种下 ${seed.emoji} ${seed.name}（${seed.seedCost === 0 ? '免费' : `剩余 ${count}`}）`
+            : `${seed.name}种子不足，去杂货铺买吧`;
       } else if (plot.ready) {
         const crop = CROPS[plot.cropId];
         text = `收获成熟的 ${crop.emoji} ${crop.name}！`;
@@ -460,18 +511,26 @@ export class TownEngine {
 
   updateCamera(dt) {
     const pos = this.tangtang.group.position;
+    let targetX = pos.x;
+    let targetZ = pos.z;
+
+    if (this.cameraMode === 'overview' && this.currentLocation === 'outdoor') {
+      targetX = pos.x * 0.5 + this.panTarget.x * 0.5;
+      targetZ = pos.z * 0.5 + this.panTarget.z * 0.5;
+    }
+
     const horiz = Math.cos(this.cameraPitch) * this.cameraDistance;
     const vert = Math.sin(this.cameraPitch) * this.cameraDistance;
 
-    const desiredX = pos.x + Math.sin(this.cameraYaw) * horiz;
+    const desiredX = targetX + Math.sin(this.cameraYaw) * horiz;
     const desiredY = pos.y + vert;
-    const desiredZ = pos.z + Math.cos(this.cameraYaw) * horiz;
+    const desiredZ = targetZ + Math.cos(this.cameraYaw) * horiz;
 
     const lerpFactor = Math.min(1, dt * 7);
     this.camera.position.x += (desiredX - this.camera.position.x) * lerpFactor;
     this.camera.position.y += (desiredY - this.camera.position.y) * lerpFactor;
     this.camera.position.z += (desiredZ - this.camera.position.z) * lerpFactor;
-    this.camera.lookAt(pos.x, pos.y + 1.0, pos.z);
+    this.camera.lookAt(targetX, pos.y + 1.0, targetZ);
   }
 
   updateParticles(dt) {
@@ -500,7 +559,6 @@ export class TownEngine {
     }
     const h = this.gameState.state.timeOfDay;
     if (h < 16.5) {
-      // Bright sunny daytime
       this.scene.background.setHex(0x9be2ff);
       this.scene.fog.color.setHex(0x9be2ff);
       this.sunLight.color.setHex(0xfff4d6);
@@ -508,7 +566,6 @@ export class TownEngine {
       this.hemiLight.intensity = 0.88;
       this.townWorld.setLampGlow(0.15);
     } else if (h < 19.2) {
-      // Golden warm sunset!
       this.scene.background.setHex(0xffbe86);
       this.scene.fog.color.setHex(0xffbe86);
       this.sunLight.color.setHex(0xff9f68);
@@ -516,7 +573,6 @@ export class TownEngine {
       this.hemiLight.intensity = 0.72;
       this.townWorld.setLampGlow(0.85);
     } else {
-      // Cozy lantern-lit evening!
       this.scene.background.setHex(0x283655);
       this.scene.fog.color.setHex(0x283655);
       this.sunLight.color.setHex(0x8ecae6);
@@ -532,13 +588,10 @@ export class TownEngine {
     this.elapsed += dt;
 
     if (!this.paused) {
-      this.gameState.tickTime(dt);
-    }
-
-    // Crop real-time growth tick
-    const cropsChanged = this.gameState.tickCrops(dt);
-    if (cropsChanged && this.currentLocation === 'outdoor') {
-      this.townWorld.syncWithState(this.gameState.state);
+      const changed = this.gameState.tickSimulation(dt);
+      if (changed && this.currentLocation === 'outdoor') {
+        this.townWorld.syncWithState(this.gameState.state);
+      }
     }
 
     this.updateMovement(dt);

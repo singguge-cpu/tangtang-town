@@ -15,6 +15,13 @@ const engine = new TownEngine(container, gameState, {
   },
   onLocationChange(locId, firstVisit) {
     ui?.updateLocation(locId, firstVisit);
+    if (locId !== 'outdoor') {
+      ui?.updateCameraButton('follow');
+    }
+  },
+  onCameraModeChange(mode) {
+    ui?.updateCameraButton(mode);
+    ui?.showToast(mode === 'overview' ? '🔭 已切换【梦想城镇全景俯视视角】' : '👧 已切换【跟随棠棠漫步视角】');
   },
   onPromptUpdate(promptData) {
     ui?.updatePrompt(promptData);
@@ -23,6 +30,30 @@ const engine = new TownEngine(container, gameState, {
     const v = VILLAGER_GREETINGS[idx] || VILLAGER_GREETINGS[0];
     sound.playHarvest();
     ui?.showToast(`${v.emoji} ${v.name}：「${v.line}」`, 'success');
+  },
+  onBarnInteract(barnId, x, z) {
+    const b = gameState.state.barns[barnId];
+    if (!b) return;
+    if (b.state === 'ready') {
+      const res = gameState.collectBarn(barnId);
+      if (res) {
+        engine.spawnParticles(x, 1.0, z, 0xffd166, 18);
+        engine.syncWorld();
+        sound.playHarvest();
+        ui?.showToast(`牧场大丰收！收获 ${res.qty} 份 ${res.prod.emoji} ${res.prod.name}！`, 'gold');
+      }
+    } else if (b.state === 'idle') {
+      const res = gameState.feedBarn(barnId);
+      if (res.ok) {
+        engine.spawnParticles(x, 0.8, z, 0x74c69d, 14);
+        sound.playPlant();
+        ui?.showToast('投喂饲料成功！动物们开心地吃起来啦 🐾', 'success');
+      } else {
+        ui?.showToast(res.msg);
+      }
+    } else {
+      ui?.openBarnsModal();
+    }
   },
   onPlotInteract(plotIndex, x, z) {
     const s = gameState.state;
@@ -38,26 +69,28 @@ const engine = new TownEngine(container, gameState, {
       plot.unlocked = true;
       s.stats.plotsUnlocked += 1;
       s.prosperity += 6;
+      s.population += 10;
       gameState.addXp(30);
       engine.spawnParticles(x, 0.5, z, 0xffd166, 16);
       engine.syncWorld();
       sound.playLevelUp();
-      ui.showToast('🎉 新农田开垦成功！小镇繁荣度 +6', 'gold');
+      ui.showToast('🎉 新农田开垦成功！小镇繁荣度 +6 · 人口 +10', 'gold');
       return;
     }
 
     if (!plot.cropId) {
       const seedId = s.selectedSeed;
       const crop = CROPS[seedId];
-      if ((s.seeds[seedId] || 0) <= 0) {
+      const isFree = crop.seedCost === 0;
+      if (!isFree && (s.seeds[seedId] || 0) <= 0) {
         ui.showToast(`${crop.emoji} ${crop.name}种子用完了，去东侧商业街【暖暖杂货铺】进货吧！`);
         return;
       }
-      if (!gameState.consumeStamina(4)) {
+      if (!gameState.consumeStamina(3)) {
         ui.showToast('体力不足啦！去猫猫咖啡馆、诊所或回小屋恢复体力 ⚡');
         return;
       }
-      s.seeds[seedId] -= 1;
+      if (!isFree) s.seeds[seedId] -= 1;
       plot.cropId = seedId;
       plot.progress = 0;
       plot.watered = false;
@@ -94,12 +127,12 @@ const engine = new TownEngine(container, gameState, {
     }
 
     if (!plot.watered) {
-      if (!gameState.consumeStamina(3)) {
+      if (!gameState.consumeStamina(2)) {
         ui.showToast('体力不足啦！喝瓶果汁或去诊所休息一下 ⚡');
         return;
       }
       plot.watered = true;
-      plot.progress = Math.min(0.95, plot.progress + 0.18);
+      plot.progress = Math.min(0.95, plot.progress + 0.2);
       s.stats.watered += 1;
       gameState.addXp(5);
       engine.spawnParticles(x, 0.6, z, 0x4cc9f0, 14);
@@ -123,7 +156,9 @@ const engine = new TownEngine(container, gameState, {
     }
   },
   onInteriorAction(action) {
-    if (action === 'shop_market') ui.openShopModal('buy');
+    if (action === 'heli_orders') ui.openHeliOrdersModal();
+    else if (action === 'train_station') ui.openTrainStationModal();
+    else if (action === 'shop_market') ui.openShopModal('buy');
     else if (action === 'shop_supplies') ui.openShopModal('supplies');
     else if (action === 'bakery_modal') ui.openBakeryModal();
     else if (action === 'cafe_modal') ui.openCafeModal();
@@ -158,6 +193,15 @@ gameState.subscribe((state, event, payload) => {
   ui.renderHUD();
   if (event === 'levelUp') {
     sound.playLevelUp();
-    ui.showToast(`🎊 恭喜棠棠升至 Lv.${payload.level}！最大体力 +10，解锁更多作物！`, 'gold');
+    ui.showToast(`🎊 恭喜棠棠升至 Lv.${payload.level}！人口 +25 · 梦想绿钞 +3 💵！`, 'gold');
+  } else if (event === 'trainReturned') {
+    sound.playLevelUp();
+    ui.showToast(
+      `🚂 梦想小火车返站啦！带回红砖×${payload.bricks} · 玻璃×${payload.glass} · 木板×${payload.planks}！`,
+      'gold'
+    );
+  } else if (event === 'barnReady') {
+    sound.playHarvest();
+    ui.showToast('🐄 牧场动物产好新鲜牛奶/鸡蛋/羊毛啦，快去收获吧！', 'success');
   }
 });

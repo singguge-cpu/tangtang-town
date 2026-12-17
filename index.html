@@ -36,12 +36,12 @@
         <div class="welcome-card">
           <div class="welcome-emblem">🌻</div>
           <h1 class="welcome-title">棠棠的小镇</h1>
-          <p class="welcome-subtitle">五大街区 · 12 个可进入 3D 房间 · 昼夜光影大世界</p>
+          <p class="welcome-subtitle">梦想城镇级 3D 经营 · 五大街区 · 12 栋可进入 3D 建筑</p>
           <div class="welcome-features">
-            <div class="welcome-feat"><span>🌱</span> 16块开心农场种植与浇水</div>
-            <div class="welcome-feat"><span>🛍️</span> 杂货铺 / 烘焙坊 / 服装店 / 花店</div>
-            <div class="welcome-feat"><span>☕</span> 猫猫咖啡馆 / 湖畔钓鱼 / 影院</div>
-            <div class="welcome-feat"><span>🏋️</span> 健身房 / 图书馆 / 诊所 / 管理处</div>
+            <div class="welcome-feat"><span>🚁</span> 直升机订单 & 梦想小火车货运</div>
+            <div class="welcome-feat"><span>🐄</span> 16块农场种植 & 奶牛蛋鸡绵羊牧场</div>
+            <div class="welcome-feat"><span>🏭</span> 面包 / 奶酪 / 蛋糕 / 花束加工产业链</div>
+            <div class="welcome-feat"><span>🏘️</span> 12 个可走入 3D 房间 & 昼夜光影</div>
           </div>
           <div class="welcome-actions">
             <button id="btn-start-game" class="btn-primary btn-large">开始小镇生活</button>
@@ -85,11 +85,19 @@
           <div class="currency-group">
             <div class="currency-pill gold-pill" title="小镇金币">
               <span>🪙</span>
-              <strong id="hud-coins">180</strong>
+              <strong id="hud-coins">260</strong>
+            </div>
+            <div class="currency-pill cash-pill" title="梦想绿钞">
+              <span>💵</span>
+              <strong id="hud-cash">12</strong>
+            </div>
+            <div class="currency-pill pop-pill" title="小镇人口">
+              <span>👥</span>
+              <strong id="hud-pop">120</strong>
             </div>
             <div class="currency-pill prosperity-pill" title="小镇繁荣度">
               <span>🌸</span>
-              <strong id="hud-prosperity">10</strong>
+              <strong id="hud-prosperity">20</strong>
             </div>
             <div class="currency-pill fitness-pill" title="棠棠体能等级">
               <span>💪</span>
@@ -101,18 +109,44 @@
         <div class="hud-right-controls">
           <div class="location-pill" id="hud-location">
             <span class="loc-dot"></span>
-            <span id="hud-location-text">阳光广场 · 户外</span>
+            <span id="hud-location-text">阳光广场 · 户外大地图</span>
           </div>
           <div class="icon-btn-group">
             <button id="btn-exit-room" class="hud-action-pill hidden" title="走出当前房间">
               🚪 走出房间
             </button>
-            <button id="btn-quick-map" class="icon-btn" title="小镇导航地图">🗺️</button>
+            <button id="btn-toggle-cam" class="hud-cam-pill" title="切换全景经营视角 / 跟随棠棠 (Tab)">
+              🔭 全景俯视
+            </button>
+            <button id="btn-quick-map" class="icon-btn" title="12 建筑全景导航地图 (M)">🗺️</button>
             <button id="btn-toggle-audio" class="icon-btn" title="开关音效">🔊</button>
             <button id="btn-open-help" class="icon-btn" title="操作指南">❓</button>
           </div>
         </div>
       </header>
+
+      <!-- Left Township Operations Dock -->
+      <aside id="township-dock" class="township-dock hidden" aria-label="梦想城镇快捷经营栏">
+        <button id="btn-open-heli" class="ts-dock-btn" title="直升机居民订单板">
+          <span class="ts-icon">🚁</span>
+          <span class="ts-label">订单板</span>
+          <span class="ts-badge hidden" id="badge-heli">0</span>
+        </button>
+        <button id="btn-open-train" class="ts-dock-btn" title="梦想小火车货运站">
+          <span class="ts-icon">🚂</span>
+          <span class="ts-label">火车站</span>
+          <span class="ts-badge ts-badge-blue" id="badge-train">待发</span>
+        </button>
+        <button id="btn-open-barns" class="ts-dock-btn" title="畜牧养殖牧场（奶牛/蛋鸡/绵羊）">
+          <span class="ts-icon">🐄</span>
+          <span class="ts-label">牧场</span>
+          <span class="ts-badge hidden" id="badge-barns">!</span>
+        </button>
+        <button id="btn-open-factory" class="ts-dock-btn" title="烘焙与乳品加工厂">
+          <span class="ts-icon">🏭</span>
+          <span class="ts-label">加工厂</span>
+        </button>
+      </aside>
 
       <!-- Active Quest Panel -->
       <aside id="quest-panel" class="quest-panel hidden" aria-label="小镇任务">

@@ -1,6 +1,6 @@
-import { CROPS, QUESTS, BUILDING_UPGRADES } from './data.js';
+import { CROPS, QUESTS, BUILDING_UPGRADES, BARNS, RECIPES, ANIMAL_PRODUCTS, ORDER_CUSTOMERS } from './data.js';
 
-const SAVE_KEY = 'tangtang_town_save_v2';
+const SAVE_KEY = 'tangtang_town_save_v3';
 
 function createInitialPlots() {
   const plots = [];
@@ -9,14 +9,72 @@ function createInitialPlots() {
       id: i,
       unlocked: i < 8,
       unlockCost: 75 + Math.max(0, i - 8) * 40,
-      cropId: null,
-      plantedAt: 0,
-      progress: 0,
-      watered: false,
-      ready: false,
+      cropId: i < 2 ? 'wheat' : i === 2 ? 'strawberry' : null,
+      progress: i < 2 ? 1 : i === 2 ? 0.5 : 0,
+      watered: i === 2,
+      ready: i < 2,
     });
   }
   return plots;
+}
+
+function createInitialBarns() {
+  return {
+    cow: { state: 'ready', progress: 1 }, // Start with 1 ready so player can immediately try collecting!
+    chicken: { state: 'idle', progress: 0 },
+    sheep: { state: 'idle', progress: 0 },
+  };
+}
+
+export function getItemInfo(itemId) {
+  if (CROPS[itemId]) return { ...CROPS[itemId], bucket: 'harvest' };
+  if (ANIMAL_PRODUCTS[itemId]) return { ...ANIMAL_PRODUCTS[itemId], bucket: 'animal' };
+  if (RECIPES[itemId]) return { ...RECIPES[itemId], bucket: 'baked' };
+  return null;
+}
+
+function generateHelicopterOrder(level = 1) {
+  const pool = ['wheat', 'corn', 'strawberry', 'carrot', 'milk', 'egg', 'bread'];
+  if (level >= 2) pool.push('sunflower', 'cream', 'cheese', 'strawberry_cake', 'wool');
+  if (level >= 3) pool.push('blueberry', 'pumpkin', 'wool_scarf', 'sunflower_bouquet');
+
+  const numItems = Math.random() < 0.55 ? 2 : 1;
+  const chosen = [];
+  const used = new Set();
+  let baseVal = 0;
+  for (let i = 0; i < numItems; i++) {
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    if (used.has(id)) continue;
+    used.add(id);
+    const info = getItemInfo(id);
+    const qty = id === 'wheat' || id === 'corn' ? 2 : 1;
+    chosen.push({ itemId: id, qty });
+    baseVal += (info?.sellPrice || 30) * qty;
+  }
+
+  const cust = ORDER_CUSTOMERS[Math.floor(Math.random() * ORDER_CUSTOMERS.length)];
+  return {
+    id: `ord_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    customerName: cust.name,
+    customerEmoji: cust.emoji,
+    quote: cust.quote,
+    items: chosen,
+    rewardCoins: Math.round(baseVal * 1.45) + 35,
+    rewardXp: Math.round(baseVal * 0.45) + 25,
+    rewardCash: Math.random() < 0.35 ? 1 : 0,
+  };
+}
+
+function generateTrainCars(level = 1) {
+  const pool = ['wheat', 'corn', 'strawberry', 'milk', 'egg', 'bread'];
+  if (level >= 2) pool.push('carrot', 'cream', 'strawberry_cake');
+  const cars = [];
+  for (let i = 0; i < 3; i++) {
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    const qty = id === 'wheat' ? 3 : id === 'corn' || id === 'strawberry' ? 2 : 1;
+    cars.push({ itemId: id, qty, filled: false });
+  }
+  return cars;
 }
 
 function pickDailyHotCrop() {
@@ -27,8 +85,10 @@ function pickDailyHotCrop() {
 export function createDefaultState() {
   return {
     day: 1,
-    timeOfDay: 8.5, // 8:30 AM -> advances gently up to 22:00 as you explore!
-    coins: 220,
+    timeOfDay: 9.0,
+    coins: 260,
+    cash: 12, // Township green T-Cash!
+    population: 120,
     level: 1,
     xp: 0,
     xpToNext: 100,
@@ -37,34 +97,52 @@ export function createDefaultState() {
     fitnessLevel: 1,
     fitnessXp: 0,
     fitnessXpToNext: 80,
-    prosperity: 15,
-    selectedSeed: 'strawberry',
+    prosperity: 20,
+    selectedSeed: 'wheat',
     outfit: 'strawberry',
     ownedOutfits: ['strawberry'],
     dailyHotCrop: 'strawberry',
     dividendClaimedDay: 0,
-    booksRead: [], // ['book_farm', 'book_trade', 'book_fitness']
+    booksRead: [],
     roomsVisited: [],
+    materials: {
+      bricks: 2,
+      glass: 2,
+      planks: 2,
+    },
     seeds: {
+      wheat: 99,
+      corn: 4,
       strawberry: 4,
-      carrot: 2,
+      carrot: 3,
       sunflower: 2,
       blueberry: 0,
       pumpkin: 0,
       tulip: 0,
     },
     harvest: {
-      strawberry: 0,
-      carrot: 0,
+      wheat: 4,
+      corn: 2,
+      strawberry: 2,
+      carrot: 1,
       sunflower: 0,
       blueberry: 0,
       pumpkin: 0,
       tulip: 0,
     },
+    animal: {
+      milk: 2,
+      egg: 2,
+      wool: 0,
+    },
     baked: {
+      bread: 1,
+      cream: 0,
+      cheese: 0,
       strawberry_cake: 0,
       blueberry_jam: 0,
       pumpkin_pie: 0,
+      wool_scarf: 0,
       sunflower_bouquet: 0,
       tulip_giftbox: 0,
     },
@@ -76,10 +154,23 @@ export function createDefaultState() {
     },
     consumables: {
       juice: 2,
-      fertilizer: 1,
+      fertilizer: 2,
       tonic: 0,
     },
     farmPlots: createInitialPlots(),
+    barns: createInitialBarns(),
+    craftQueue: [], // [{ id, recipeId, progress, ready }]
+    heliOrders: [
+      generateHelicopterOrder(1),
+      generateHelicopterOrder(1),
+      generateHelicopterOrder(1),
+      generateHelicopterOrder(1),
+    ],
+    train: {
+      status: 'waiting', // 'waiting' | 'away'
+      returnTimer: 0,
+      cars: generateTrainCars(1),
+    },
     buildingLevels: {
       farm: 1,
       shop: 1,
@@ -105,6 +196,9 @@ export function createDefaultState() {
       booksRead: 0,
       moviesWatched: 0,
       roomsVisitedCount: 0,
+      animalsHarvested: 0,
+      heliOrders: 0,
+      trainsSent: 0,
     },
     claimedQuests: [],
   };
@@ -126,20 +220,23 @@ class GameStateManager {
       return {
         ...base,
         ...parsed,
-        seeds: { ...base.seeds, ...(parsed.seeds || {}) },
+        seeds: { ...base.seeds, ...(parsed.seeds || {}), wheat: 99 },
         harvest: { ...base.harvest, ...(parsed.harvest || {}) },
+        animal: { ...base.animal, ...(parsed.animal || {}) },
         baked: { ...base.baked, ...(parsed.baked || {}) },
         fish: { ...base.fish, ...(parsed.fish || {}) },
+        materials: { ...base.materials, ...(parsed.materials || {}) },
         consumables: { ...base.consumables, ...(parsed.consumables || {}) },
+        barns: { ...base.barns, ...(parsed.barns || {}) },
         buildingLevels: { ...base.buildingLevels, ...(parsed.buildingLevels || {}) },
         decorations: { ...base.decorations, ...(parsed.decorations || {}) },
         stats: { ...base.stats, ...(parsed.stats || {}) },
         booksRead: Array.isArray(parsed.booksRead) ? parsed.booksRead : [],
         roomsVisited: Array.isArray(parsed.roomsVisited) ? parsed.roomsVisited : [],
-        farmPlots:
-          Array.isArray(parsed.farmPlots) && parsed.farmPlots.length === 16
-            ? parsed.farmPlots
-            : base.farmPlots,
+        craftQueue: Array.isArray(parsed.craftQueue) ? parsed.craftQueue : [],
+        heliOrders: Array.isArray(parsed.heliOrders) && parsed.heliOrders.length > 0 ? parsed.heliOrders : base.heliOrders,
+        train: parsed.train && Array.isArray(parsed.train.cars) ? parsed.train : base.train,
+        farmPlots: Array.isArray(parsed.farmPlots) && parsed.farmPlots.length === 16 ? parsed.farmPlots : base.farmPlots,
       };
     } catch {
       return createDefaultState();
@@ -173,23 +270,180 @@ class GameStateManager {
     this.save();
   }
 
+  getItemCount(itemId) {
+    const info = getItemInfo(itemId);
+    if (!info) return 0;
+    return this.state[info.bucket]?.[itemId] || 0;
+  }
+
+  consumeItem(itemId, qty) {
+    const info = getItemInfo(itemId);
+    if (!info) return false;
+    if ((this.state[info.bucket][itemId] || 0) < qty) return false;
+    this.state[info.bucket][itemId] -= qty;
+    return true;
+  }
+
+  canFulfillOrder(order) {
+    return order.items.every((req) => this.getItemCount(req.itemId) >= req.qty);
+  }
+
+  getReadyHeliOrderCount() {
+    return this.state.heliOrders.filter((o) => this.canFulfillOrder(o)).length;
+  }
+
+  fulfillHeliOrder(orderId) {
+    const idx = this.state.heliOrders.findIndex((o) => o.id === orderId);
+    if (idx === -1) return null;
+    const order = this.state.heliOrders[idx];
+    if (!this.canFulfillOrder(order)) return null;
+
+    order.items.forEach((req) => this.consumeItem(req.itemId, req.qty));
+    const mult = this.getShopSellMultiplier('order');
+    const finalCoins = Math.round(order.rewardCoins * mult);
+    this.state.coins += finalCoins;
+    this.state.cash += order.rewardCash;
+    this.state.stats.heliOrders += 1;
+    this.state.stats.sold += order.items.length;
+    this.state.population += 4;
+    this.state.heliOrders[idx] = generateHelicopterOrder(this.state.level);
+    this.addXp(order.rewardXp);
+    this.save(true);
+    this.emit('heliDispatched', { coins: finalCoins, xp: order.rewardXp, cash: order.rewardCash });
+    return { coins: finalCoins, xp: order.rewardXp, cash: order.rewardCash };
+  }
+
+  refreshHeliOrder(orderId) {
+    const idx = this.state.heliOrders.findIndex((o) => o.id === orderId);
+    if (idx === -1) return;
+    this.state.heliOrders[idx] = generateHelicopterOrder(this.state.level);
+    this.emit('change');
+  }
+
+  fillTrainCar(carIdx) {
+    const t = this.state.train;
+    if (t.status !== 'waiting') return false;
+    const car = t.cars[carIdx];
+    if (!car || car.filled) return false;
+    if (!this.consumeItem(car.itemId, car.qty)) return false;
+    car.filled = true;
+    this.state.coins += 30;
+    this.addXp(20);
+    this.emit('change');
+    return true;
+  }
+
+  sendTrain() {
+    const t = this.state.train;
+    if (t.status !== 'waiting' || !t.cars.every((c) => c.filled)) return false;
+    t.status = 'away';
+    t.returnTimer = 22; // 22 seconds round-trip so it feels lively!
+    this.state.stats.trainsSent += 1;
+    this.state.coins += 120;
+    this.state.population += 12;
+    this.addXp(55);
+    this.save(true);
+    this.emit('trainDeparted');
+    return true;
+  }
+
+  feedBarn(barnId) {
+    const def = BARNS[barnId];
+    const b = this.state.barns[barnId];
+    if (!def || !b || b.state !== 'idle') return { ok: false, msg: '牧场正在生产中' };
+    if (this.getItemCount(def.feedItem) < def.feedQty) {
+      const fInfo = CROPS[def.feedItem];
+      return { ok: false, msg: `需要 ${def.feedQty} 份 ${fInfo.emoji}${fInfo.name} 作为饲料！` };
+    }
+    this.consumeItem(def.feedItem, def.feedQty);
+    b.state = 'producing';
+    b.progress = 0;
+    this.emit('change');
+    return { ok: true };
+  }
+
+  collectBarn(barnId) {
+    const def = BARNS[barnId];
+    const b = this.state.barns[barnId];
+    if (!def || !b || b.state !== 'ready') return null;
+    this.state.animal[def.productId] = (this.state.animal[def.productId] || 0) + def.yieldQty;
+    this.state.stats.animalsHarvested += 1;
+    b.state = 'idle';
+    b.progress = 0;
+    const prod = ANIMAL_PRODUCTS[def.productId];
+    this.addXp(prod.xp);
+    this.emit('change');
+    return { prod, qty: def.yieldQty };
+  }
+
   recordRoomVisit(roomId) {
     if (!this.state.roomsVisited.includes(roomId)) {
       this.state.roomsVisited.push(roomId);
       this.state.stats.roomsVisitedCount = this.state.roomsVisited.length;
-      this.state.prosperity += 2;
+      this.state.prosperity += 3;
+      this.state.population += 8;
       this.emit('change');
       return true;
     }
     return false;
   }
 
-  tickTime(dt) {
-    // 1 real second = ~2.4 in-game minutes so a full day (8:00 -> 21:30) takes ~5.5 minutes of leisurely strolling
-    this.state.timeOfDay += dt * 0.04;
-    if (this.state.timeOfDay > 21.8) {
-      this.state.timeOfDay = 21.8;
+  tickSimulation(dt) {
+    // 1. Time of day
+    this.state.timeOfDay += dt * 0.035;
+    if (this.state.timeOfDay > 21.8) this.state.timeOfDay = 21.8;
+
+    // 2. Crops
+    const farmMult = this.getFarmSpeedMultiplier();
+    let worldVisualChanged = false;
+    for (const plot of this.state.farmPlots) {
+      if (plot.cropId && !plot.ready) {
+        const crop = CROPS[plot.cropId];
+        if (!crop) continue;
+        const waterMult = plot.watered ? 1.75 : 1.0;
+        const prevStage = Math.floor(plot.progress * 3);
+        plot.progress = Math.min(1, plot.progress + (dt * farmMult * waterMult) / crop.growTime);
+        if (plot.progress >= 1) {
+          plot.ready = true;
+          worldVisualChanged = true;
+        } else if (Math.floor(plot.progress * 3) !== prevStage) {
+          worldVisualChanged = true;
+        }
+      }
     }
+
+    // 3. Livestock Barns
+    Object.keys(BARNS).forEach((id) => {
+      const b = this.state.barns[id];
+      if (b && b.state === 'producing') {
+        b.progress = Math.min(1, b.progress + dt / BARNS[id].produceTime);
+        if (b.progress >= 1) {
+          b.state = 'ready';
+          worldVisualChanged = true;
+          this.emit('barnReady', id);
+        }
+      }
+    });
+
+    // 4. Train return timer
+    const t = this.state.train;
+    if (t.status === 'away') {
+      t.returnTimer -= dt;
+      if (t.returnTimer <= 0) {
+        t.status = 'waiting';
+        t.returnTimer = 0;
+        t.cars = generateTrainCars(this.state.level);
+        const bricks = 1 + Math.floor(Math.random() * 2);
+        const glass = 1 + Math.floor(Math.random() * 2);
+        const planks = 1 + Math.floor(Math.random() * 2);
+        this.state.materials.bricks += bricks;
+        this.state.materials.glass += glass;
+        this.state.materials.planks += planks;
+        this.emit('trainReturned', { bricks, glass, planks });
+      }
+    }
+
+    return worldVisualChanged;
   }
 
   getFormattedTime() {
@@ -201,7 +455,7 @@ class GameStateManager {
 
   getWalkSpeed() {
     const bookBonus = this.state.booksRead.includes('book_fitness') ? 0.9 : 0;
-    return 7.6 + (this.state.fitnessLevel - 1) * 0.5 + bookBonus;
+    return 7.8 + (this.state.fitnessLevel - 1) * 0.5 + bookBonus;
   }
 
   getFarmSpeedMultiplier() {
@@ -230,7 +484,9 @@ class GameStateManager {
       this.state.xpToNext = Math.round(this.state.xpToNext * 1.35);
       this.state.maxStamina += 10;
       this.state.stamina = this.state.maxStamina;
-      this.state.prosperity += 10;
+      this.state.prosperity += 12;
+      this.state.population += 25;
+      this.state.cash += 3;
       leveledUp = true;
     }
     if (leveledUp) {
@@ -279,29 +535,14 @@ class GameStateManager {
         if (plot.progress >= 1) plot.ready = true;
       }
     }
+    Object.keys(BARNS).forEach((id) => {
+      if (this.state.barns[id].state === 'producing') {
+        this.state.barns[id].state = 'ready';
+        this.state.barns[id].progress = 1;
+      }
+    });
     this.save(true);
     this.emit('newDay', { day: this.state.day, hotCrop: this.state.dailyHotCrop });
-  }
-
-  tickCrops(dt) {
-    const farmMult = this.getFarmSpeedMultiplier();
-    let anyChanged = false;
-    for (const plot of this.state.farmPlots) {
-      if (plot.cropId && !plot.ready) {
-        const crop = CROPS[plot.cropId];
-        if (!crop) continue;
-        const waterMult = plot.watered ? 1.75 : 1.0;
-        const prevStage = Math.floor(plot.progress * 3);
-        plot.progress = Math.min(1, plot.progress + (dt * farmMult * waterMult) / crop.growTime);
-        if (plot.progress >= 1) {
-          plot.ready = true;
-          anyChanged = true;
-        } else if (Math.floor(plot.progress * 3) !== prevStage) {
-          anyChanged = true;
-        }
-      }
-    }
-    return anyChanged;
   }
 
   getActiveQuests() {
@@ -319,6 +560,7 @@ class GameStateManager {
     this.state.claimedQuests.push(questId);
     this.state.coins += quest.rewardCoins;
     this.state.prosperity += quest.rewardProsperity;
+    this.state.population += 15;
     this.addXp(quest.rewardXp);
     this.save(true);
     this.emit('questClaimed', quest);
@@ -327,7 +569,7 @@ class GameStateManager {
 
   getDailyDividend() {
     const shopBonus = this.state.buildingLevels.shop >= 3 ? 2 : 1;
-    return Math.max(30, Math.round(this.state.prosperity * 2.4 * shopBonus));
+    return Math.max(35, Math.round((this.state.prosperity * 2.2 + this.state.population * 0.35) * shopBonus));
   }
 
   claimDailyDividend() {
@@ -350,6 +592,7 @@ class GameStateManager {
     this.state.coins -= cost;
     this.state.buildingLevels[buildingId] = current + 1;
     this.state.prosperity += 20;
+    this.state.population += 30;
     this.addXp(50);
     this.save(true);
     this.emit('buildingUpgraded', { buildingId, level: current + 1 });

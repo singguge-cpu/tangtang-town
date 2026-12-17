@@ -994,6 +994,122 @@ kbd {
   margin-bottom: 12px;
 }
 
+.cash-pill {
+  background: #e4f8ea;
+  color: #1b6b3a;
+}
+
+.pop-pill {
+  background: #edf2ff;
+  color: #2f4ca3;
+}
+
+.hud-cam-pill {
+  background: linear-gradient(180deg, #4ea8de 0%, #2a7bb0 100%);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 14px;
+  padding: 0 14px;
+  height: 42px;
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.14s ease;
+}
+
+.hud-cam-pill:hover {
+  transform: translateY(-2px);
+}
+
+/* Left Township Operations Dock */
+.township-dock {
+  position: fixed;
+  top: 120px;
+  left: 16px;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ts-dock-btn {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(180deg, #fffdf8 0%, #f6ead9 100%);
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  color: var(--wood-dark);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ts-dock-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 12px 26px rgba(74, 50, 34, 0.22);
+}
+
+.ts-icon {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.ts-label {
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.ts-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--coral-deep);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(230, 76, 94, 0.45);
+}
+
+.ts-badge-blue {
+  background: var(--mint);
+  box-shadow: 0 3px 8px rgba(42, 157, 143, 0.4);
+}
+
+.req-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  margin: 3px 4px 3px 0;
+}
+
+.req-chip.ok {
+  background: #e4f8ea;
+  color: #1b6b3a;
+}
+
+.req-chip.miss {
+  background: #ffe9ec;
+  color: #b8293d;
+}
+
 @media (max-width: 720px) {
   .hud-profile-card {
     padding: 8px 10px;

@@ -11,7 +11,10 @@ import {
   CAFE_MENU,
   LIBRARY_BOOKS,
   CINEMA_MOVIES,
+  BARNS,
+  ANIMAL_PRODUCTS,
 } from '../game/data.js';
+import { getItemInfo } from '../game/state.js';
 import { sound } from '../game/audio.js';
 
 export class TownUI {
@@ -36,6 +39,8 @@ export class TownUI {
       hudXpBar: document.getElementById('hud-xp-bar'),
       hudXpText: document.getElementById('hud-xp-text'),
       hudCoins: document.getElementById('hud-coins'),
+      hudCash: document.getElementById('hud-cash'),
+      hudPop: document.getElementById('hud-pop'),
       hudProsperity: document.getElementById('hud-prosperity'),
       hudFitness: document.getElementById('hud-fitness'),
       hudLocationText: document.getElementById('hud-location-text'),
@@ -44,12 +49,21 @@ export class TownUI {
       interactPrompt: document.getElementById('interact-prompt'),
       interactPromptText: document.getElementById('interact-prompt-text'),
       btnExitRoom: document.getElementById('btn-exit-room'),
+      btnToggleCam: document.getElementById('btn-toggle-cam'),
       btnQuickMap: document.getElementById('btn-quick-map'),
       btnOpenMapDock: document.getElementById('btn-open-map-dock'),
       btnOpenBag: document.getElementById('btn-open-bag'),
       btnUseJuice: document.getElementById('btn-use-juice'),
       btnToggleAudio: document.getElementById('btn-toggle-audio'),
       btnOpenHelp: document.getElementById('btn-open-help'),
+      townshipDock: document.getElementById('township-dock'),
+      btnOpenHeli: document.getElementById('btn-open-heli'),
+      btnOpenTrain: document.getElementById('btn-open-train'),
+      btnOpenBarns: document.getElementById('btn-open-barns'),
+      btnOpenFactory: document.getElementById('btn-open-factory'),
+      badgeHeli: document.getElementById('badge-heli'),
+      badgeTrain: document.getElementById('badge-train'),
+      badgeBarns: document.getElementById('badge-barns'),
       modalBackdrop: document.getElementById('modal-backdrop'),
       modalIcon: document.getElementById('modal-icon'),
       modalTitle: document.getElementById('modal-title'),
@@ -68,6 +82,7 @@ export class TownUI {
       if (this.els.hudDay) {
         this.els.hudDay.textContent = `第 ${this.gs.state.day} 天 · ${this.gs.getFormattedTime()}`;
       }
+      this.updateDockBadges();
     }, 1000);
   }
 
@@ -78,9 +93,21 @@ export class TownUI {
       this.els.hudTop.classList.remove('hidden');
       this.els.hudBottom.classList.remove('hidden');
       this.els.questPanel.classList.remove('hidden');
+      this.els.townshipDock.classList.remove('hidden');
       this.engine.setPaused(false);
-      this.showToast('欢迎来到全新的大版图《棠棠的小镇》！12 个特色房间等你探索 🌻', 'success');
+      this.showToast('欢迎来到梦想城镇级《棠棠的小镇》！点击左侧 🚁 订单板 / 🚂 火车站 开始经营！', 'success');
     });
+
+    this.els.btnToggleCam.addEventListener('click', () => {
+      sound.playClick();
+      const mode = this.engine.toggleCameraMode();
+      this.updateCameraButton(mode);
+    });
+
+    this.els.btnOpenHeli.addEventListener('click', () => this.openHeliOrdersModal());
+    this.els.btnOpenTrain.addEventListener('click', () => this.openTrainStationModal());
+    this.els.btnOpenBarns.addEventListener('click', () => this.openBarnsModal());
+    this.els.btnOpenFactory.addEventListener('click', () => this.openFactoryModal());
 
     this.els.interactPrompt.addEventListener('click', () => {
       if (this.currentPromptItem) {
@@ -198,6 +225,32 @@ export class TownUI {
     this.els.interactPrompt.classList.remove('hidden');
   }
 
+  updateCameraButton(mode) {
+    if (!this.els.btnToggleCam) return;
+    this.els.btnToggleCam.textContent = mode === 'overview' ? '👧 跟随棠棠' : '🔭 全景俯视';
+  }
+
+  updateDockBadges() {
+    const s = this.gs.state;
+    const readyHeli = this.gs.getReadyHeliOrderCount();
+    if (this.els.badgeHeli) {
+      this.els.badgeHeli.textContent = readyHeli;
+      this.els.badgeHeli.classList.toggle('hidden', readyHeli === 0);
+    }
+    if (this.els.badgeTrain) {
+      if (s.train.status === 'away') {
+        this.els.badgeTrain.textContent = `${Math.ceil(s.train.returnTimer)}s`;
+      } else {
+        const filled = s.train.cars.filter((c) => c.filled).length;
+        this.els.badgeTrain.textContent = `${filled}/3`;
+      }
+    }
+    if (this.els.badgeBarns) {
+      const anyReady = Object.values(s.barns).some((b) => b.state === 'ready');
+      this.els.badgeBarns.classList.toggle('hidden', !anyReady);
+    }
+  }
+
   renderHUD() {
     const s = this.gs.state;
     this.els.hudLevel.textContent = `Lv.${s.level}`;
@@ -207,21 +260,25 @@ export class TownUI {
     this.els.hudXpText.textContent = `${s.xp}/${s.xpToNext}`;
     this.els.hudXpBar.style.width = `${Math.min(100, (s.xp / s.xpToNext) * 100)}%`;
     this.els.hudCoins.textContent = s.coins;
+    if (this.els.hudCash) this.els.hudCash.textContent = s.cash;
+    if (this.els.hudPop) this.els.hudPop.textContent = s.population;
     this.els.hudProsperity.textContent = s.prosperity;
     this.els.hudFitness.textContent = `Lv.${s.fitnessLevel}`;
     this.els.hudJuiceCount.textContent = (s.consumables.juice || 0) + (s.consumables.tonic || 0);
+    this.updateDockBadges();
 
     this.els.hotbarSeeds.innerHTML = '';
     Object.values(CROPS).forEach((crop) => {
-      const count = s.seeds[crop.id] || 0;
+      const isFree = crop.seedCost === 0;
+      const count = isFree ? '∞' : s.seeds[crop.id] || 0;
       const btn = document.createElement('button');
-      btn.className = `seed-slot ${s.selectedSeed === crop.id ? 'active' : ''} ${count === 0 ? 'empty' : ''}`;
+      btn.className = `seed-slot ${s.selectedSeed === crop.id ? 'active' : ''} ${!isFree && count === 0 ? 'empty' : ''}`;
       btn.innerHTML = `
         <span class="seed-count">${count}</span>
         <span class="seed-emoji">${crop.emoji}</span>
         <span class="seed-name">${crop.name.slice(-2)}</span>
       `;
-      btn.title = `${crop.name}种子（剩余 ${count}）`;
+      btn.title = `${crop.name}种子（${isFree ? '免费无限' : `剩余 ${count}`}）`;
       btn.addEventListener('click', () => {
         sound.playClick();
         s.selectedSeed = crop.id;
@@ -1413,6 +1470,257 @@ export class TownUI {
     };
 
     this.openModal('🗺️', '棠棠的小镇全景地图（12 栋建筑）', '既可以自由漫步一整天，也可以按街区快速前往任意房间！', render, 'map');
+  }
+
+  // === TOWNSHIP HELICOPTER ORDERS MODAL ===
+  openHeliOrdersModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>🚁 派出 3D 直升机为小镇居民送货，赚取高额金币、经验与梦想绿钞！</span>
+          <span>已发货：<strong>${s.stats.heliOrders}</strong> 单</span>
+        </div>
+        <div class="card-grid" id="heli-grid"></div>
+      `;
+      const grid = body.querySelector('#heli-grid');
+      s.heliOrders.forEach((order) => {
+        const canShip = this.gs.canFulfillOrder(order);
+        const chips = order.items
+          .map((req) => {
+            const info = getItemInfo(req.itemId);
+            const have = this.gs.getItemCount(req.itemId);
+            const ok = have >= req.qty;
+            return `<span class="req-chip ${ok ? 'ok' : 'miss'}">${info?.emoji || '📦'} ${info?.name || req.itemId} ${have}/${req.qty}</span>`;
+          })
+          .join('');
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${order.customerEmoji}</div>
+            <div class="item-info">
+              <h3>${order.customerName} 的订单</h3>
+              <p>${order.quote}</p>
+              <div style="margin-top:6px;">${chips}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">🪙${order.rewardCoins} ⭐${order.rewardXp}${order.rewardCash ? ` 💵+${order.rewardCash}` : ''}</span>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-secondary" data-refresh title="换一个新订单">🔄</button>
+              <button class="btn-primary" data-ship ${canShip ? '' : 'disabled'}>🚁 派直升机</button>
+            </div>
+          </div>
+        `;
+        card.querySelector('[data-refresh]').addEventListener('click', () => {
+          sound.playClick();
+          this.gs.refreshHeliOrder(order.id);
+          render(body);
+        });
+        card.querySelector('[data-ship]').addEventListener('click', () => {
+          const res = this.gs.fulfillHeliOrder(order.id);
+          if (res) {
+            sound.playLevelUp();
+            this.engine.launchHelicopter();
+            this.showToast(`🚁 直升机起飞发货！收入 🪙${res.coins} ⭐+${res.xp}${res.cash ? ` 💵+${res.cash}` : ''}！`, 'gold');
+            render(body);
+          }
+        });
+        grid.appendChild(card);
+      });
+    };
+    this.openModal('🚁', '直升机居民订单板', '梦想城镇核心玩法：满足居民需求，看 3D 直升机腾空发货！', render, 'heli');
+  }
+
+  // === TOWNSHIP TRAIN STATION CARGO MODAL ===
+  openTrainStationModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const t = s.train;
+      const allFilled = t.cars.every((c) => c.filled);
+
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>🧱 建材库存：红砖 <strong>${s.materials.bricks}</strong> · 玻璃 <strong>${s.materials.glass}</strong> · 木板 <strong>${s.materials.planks}</strong></span>
+          <span>已发车：<strong>${s.stats.trainsSent}</strong> 趟</span>
+        </div>
+        <div id="train-content"></div>
+      `;
+      const content = body.querySelector('#train-content');
+      if (t.status === 'away') {
+        content.innerHTML = `
+          <div style="text-align:center;padding:30px 10px;">
+            <div style="font-size:3rem;margin-bottom:10px;">🚂💨</div>
+            <h3>梦想小火车正在满载返程中！</h3>
+            <p style="color:var(--text-muted);margin-top:8px;">预计 <strong>${Math.ceil(t.returnTimer)} 秒</strong> 后驶入北侧火车站，为你带回红砖、玻璃和木板建材！</p>
+          </div>
+        `;
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      t.cars.forEach((car, idx) => {
+        const info = getItemInfo(car.itemId);
+        const have = this.gs.getItemCount(car.itemId);
+        const ok = have >= car.qty;
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${info?.emoji || '📦'}</div>
+            <div class="item-info">
+              <h3>第 ${idx + 1} 号货运车厢</h3>
+              <p>需要：<strong>${info?.name} × ${car.qty}</strong>（库存 ${have}）</p>
+              <div class="item-meta">${car.filled ? '✅ 已装车完毕' : '等待装货'}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">${car.filled ? '已装满' : '装货 +🪙30'}</span>
+            <button class="btn-mint" ${car.filled || !ok ? 'disabled' : ''}>${car.filled ? '已装满' : '装满车厢'}</button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (this.gs.fillTrainCar(idx)) {
+            sound.playCoin();
+            render(body);
+          }
+        });
+        grid.appendChild(card);
+      });
+      content.appendChild(grid);
+
+      const footer = document.createElement('div');
+      footer.style.cssText = 'text-align:center;margin-top:18px;';
+      footer.innerHTML = `<button class="btn-primary btn-large" id="btn-send-train" ${allFilled ? '' : 'disabled'}>🚂 鸣笛发车！（+🪙120 · +👥12人口 · 带回建材）</button>`;
+      footer.querySelector('#btn-send-train').addEventListener('click', () => {
+        if (this.gs.sendTrain()) {
+          sound.playLevelUp();
+          this.showToast('🚂 呜——！梦想小火车满载启程，很快就会带回建材！', 'gold');
+          render(body);
+        }
+      });
+      content.appendChild(footer);
+    };
+    this.openModal('🚂', '梦想小火车货运站', '装满 3 节车厢发出 3D 蒸汽小火车，换取稀有建筑建材！', render, 'train');
+  }
+
+  // === TOWNSHIP LIVESTOCK BARNS MODAL ===
+  openBarnsModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      Object.values(BARNS).forEach((def) => {
+        const b = s.barns[def.id];
+        const prod = ANIMAL_PRODUCTS[def.productId];
+        const feed = CROPS[def.feedItem];
+        const haveFeed = this.gs.getItemCount(def.feedItem);
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${def.emoji}</div>
+            <div class="item-info">
+              <h3>${def.name}</h3>
+              <p>${def.desc}</p>
+              <div class="item-meta">
+                ${
+                  b.state === 'ready'
+                    ? `✨ 已产好 ${def.yieldQty} 份 ${prod.emoji}${prod.name}！`
+                    : b.state === 'producing'
+                    ? `⏳ 生产中 ${Math.round(b.progress * 100)}%`
+                    : `饲料库存：${feed.emoji}${feed.name} ${haveFeed}/${def.feedQty}`
+                }
+              </div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">${prod.emoji} 库存 ${s.animal[def.productId] || 0}</span>
+            <button class="${b.state === 'ready' ? 'btn-primary' : 'btn-mint'}" ${
+              b.state === 'producing' || (b.state === 'idle' && haveFeed < def.feedQty) ? 'disabled' : ''
+            }>
+              ${b.state === 'ready' ? '立即收获' : b.state === 'producing' ? '生产中...' : '投喂饲料'}
+            </button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (b.state === 'ready') {
+            const res = this.gs.collectBarn(def.id);
+            if (res) {
+              sound.playHarvest();
+              this.engine.syncWorld();
+              this.showToast(`收获 ${res.qty} 份 ${res.prod.emoji} ${res.prod.name}！`, 'gold');
+              render(body);
+            }
+          } else if (b.state === 'idle') {
+            const res = this.gs.feedBarn(def.id);
+            if (res.ok) {
+              sound.playPlant();
+              this.showToast(`给 ${def.name} 投喂了饲料，马上就能收获！`, 'success');
+              render(body);
+            } else {
+              this.showToast(res.msg);
+            }
+          }
+        });
+        grid.appendChild(card);
+      });
+      body.innerHTML = '';
+      body.appendChild(grid);
+    };
+    this.openModal('🐄', '阳光畜牧养殖场', '投喂农场收获的小麦/玉米/胡萝卜，生产鲜牛奶、土鸡蛋和软绵羊毛！', render, 'barns');
+  }
+
+  // === TOWNSHIP PRODUCTION FACTORY MODAL ===
+  openFactoryModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      Object.values(RECIPES).forEach((r) => {
+        let canMake = s.stamina >= r.staminaCost;
+        const chips = Object.entries(r.ingredients)
+          .map(([id, need]) => {
+            const info = getItemInfo(id);
+            const have = this.gs.getItemCount(id);
+            if (have < need) canMake = false;
+            return `<span class="req-chip ${have >= need ? 'ok' : 'miss'}">${info?.emoji}${have}/${need}</span>`;
+          })
+          .join('');
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${r.emoji}</div>
+            <div class="item-info">
+              <h3>${r.name} (库存 ${s.baked[r.id] || 0})</h3>
+              <p>${r.desc}</p>
+              <div style="margin-top:4px;">${chips}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">价值 🪙${r.sellPrice}</span>
+            <button class="btn-primary" ${canMake ? '' : 'disabled'}>立即加工 (-⚡${r.staminaCost})</button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (!this.gs.consumeStamina(r.staminaCost)) return;
+          Object.entries(r.ingredients).forEach(([id, need]) => this.gs.consumeItem(id, need));
+          s.baked[r.id] = (s.baked[r.id] || 0) + 1;
+          s.stats.baked += 1;
+          this.gs.addXp(r.xp);
+          sound.playHarvest();
+          this.showToast(`加工完成 ${r.emoji} ${r.name} ×1！可用于直升机订单与火车装货！`, 'gold');
+          render(body);
+        });
+        grid.appendChild(card);
+      });
+      body.innerHTML = '';
+      body.appendChild(grid);
+    };
+    this.openModal('🏭', '小镇综合加工厂', '把农作物和鲜奶鸡蛋加工成高价值商品，供应直升机与小火车！', render, 'factory');
   }
 
   // === HELP & SAVE MODAL ===
