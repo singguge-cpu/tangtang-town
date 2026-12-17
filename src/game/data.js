@@ -344,14 +344,28 @@ export const BUILDING_UPGRADES = {
 };
 
 export const QUESTS = [
-  { id: 'q_plant_first', title: '田园开垦', desc: '在西侧开心农场种下 3 颗种子（小麦免费哦！）。', goalType: 'planted', target: 3, rewardCoins: 70, rewardXp: 40, rewardProsperity: 6 },
-  { id: 'q_feed_animal', title: '牧场小管家', desc: '给奶牛、蛋鸡或绵羊投喂 1 次饲料，收获畜牧产品。', goalType: 'animalsHarvested', target: 1, rewardCoins: 95, rewardXp: 55, rewardProsperity: 8 },
-  { id: 'q_heli_order', title: '直升机首单发货', desc: '点击左侧【🚁 直升机订单板】，派出直升机完成 1 笔居民订单！', goalType: 'heliOrders', target: 1, rewardCoins: 140, rewardXp: 75, rewardProsperity: 12 },
-  { id: 'q_train_send', title: '梦想小火车启程', desc: '点击左侧【🚂 火车货运站】，装满车厢发出 1 趟货运列车！', goalType: 'trainsSent', target: 1, rewardCoins: 180, rewardXp: 90, rewardProsperity: 16 },
-  { id: 'q_explore_rooms', title: '漫游 12 栋小镇建筑', desc: '探索并走进 4 个不同的 3D 室内房间。', goalType: 'roomsVisitedCount', target: 4, rewardCoins: 130, rewardXp: 70, rewardProsperity: 12 },
-  { id: 'q_gym_workout', title: '元气健身打卡', desc: '走进【活力健身房】，完成 1 次节奏健身锻炼。', goalType: 'workouts', target: 1, rewardCoins: 110, rewardXp: 70, rewardProsperity: 10 },
-  { id: 'q_catch_fish', title: '湖畔垂钓达人', desc: '走过湖畔木桥进入【湖畔水族馆】，钓起 2 条鱼。', goalType: 'fishCaught', target: 2, rewardCoins: 130, rewardXp: 75, rewardProsperity: 12 },
-  { id: 'q_decorate_town', title: '建设地标风景', desc: '走进【小镇管理处】，用金币与建材建造 1 处小镇风景！', goalType: 'decorationsBuilt', target: 1, rewardCoins: 240, rewardXp: 120, rewardProsperity: 22 },
+  // === 第一章：初见阳光镇 ===
+  { id: 'q_plant_first', chapter: '第一章 · 初见阳光镇', title: '田园开垦', desc: '在西侧开心农场种下 3 颗种子（金色小麦免费无限种！）。', goalType: 'planted', target: 3, rewardCoins: 80, rewardXp: 45, rewardProsperity: 6 },
+  { id: 'q_feed_animal', chapter: '第一章 · 初见阳光镇', title: '牧场小管家', desc: '给奶牛、蛋鸡或绵羊投喂 1 次饲料并收获鲜奶/鸡蛋/羊毛。', goalType: 'animalsHarvested', target: 1, rewardCoins: 100, rewardXp: 55, rewardProsperity: 8 },
+  { id: 'q_heli_order', chapter: '第一章 · 初见阳光镇', title: '直升机首单发货', desc: '点击左侧【📋 订单】，派出 3D 直升机完成 1 笔居民订单！', goalType: 'heliOrders', target: 1, rewardCoins: 150, rewardXp: 75, rewardProsperity: 12 },
+  { id: 'q_explore_rooms', chapter: '第一章 · 初见阳光镇', title: '漫游小镇建筑', desc: '走进 4 栋不同的 3D 室内房间，感受小镇烟火气。', goalType: 'roomsVisitedCount', target: 4, rewardCoins: 140, rewardXp: 70, rewardProsperity: 12 },
+
+  // === 第二章：商业街大繁荣 ===
+  { id: 'q_train_send', chapter: '第二章 · 商业街大繁荣', title: '梦想小火车启程', desc: '点击左侧【🚂 火车】，装满 3 节车厢发出 1 趟货运列车！', goalType: 'trainsSent', target: 1, rewardCoins: 190, rewardXp: 95, rewardProsperity: 16 },
+  { id: 'q_factory_craft', chapter: '第二章 · 商业街大繁荣', title: '全能加工大师', desc: '在加工厂、烘焙坊或花店制作 2 份精致商品。', goalType: 'baked', target: 2, rewardCoins: 160, rewardXp: 85, rewardProsperity: 14 },
+  { id: 'q_cafe_fun', chapter: '第二章 · 商业街大繁荣', title: '猫咖萌宠时光', desc: '走进【猫猫咖啡馆】，撸猫、点咖啡或玩一局翻翻乐！', goalType: 'cafeVisits', target: 1, rewardCoins: 130, rewardXp: 75, rewardProsperity: 12 },
+  { id: 'q_sell_rich', chapter: '第二章 · 商业街大繁荣', title: '商业街小富婆', desc: '累计卖出 6 份农产品、甜点、渔获或订单商品。', goalType: 'sold', target: 6, rewardCoins: 200, rewardXp: 100, rewardProsperity: 15 },
+
+  // === 第三章：海空自由探险 ===
+  { id: 'q_sky_rings', chapter: '第三章 · 海空自由探险', title: '蓝天飞行员', desc: '亲自驾驶【🚁 梦想观光直升机】，穿越 1 个高空金色光环！', goalType: 'skyRings', target: 1, rewardCoins: 180, rewardXp: 95, rewardProsperity: 15 },
+  { id: 'q_treasure_hunt', chapter: '第三章 · 海空自由探险', title: '小镇寻宝猎人', desc: '开着汽车、警车或直升机，找到并开启 2 个神秘金色宝箱 🎁！', goalType: 'chestsOpened', target: 2, rewardCoins: 220, rewardXp: 110, rewardProsperity: 18 },
+  { id: 'q_catch_fish', chapter: '第三章 · 海空自由探险', title: '湖畔垂钓达人', desc: '走进【湖畔水族馆】，钓起 2 条湖畔鲜鱼或珍珠贝。', goalType: 'fishCaught', target: 2, rewardCoins: 160, rewardXp: 85, rewardProsperity: 14 },
+  { id: 'q_library_quiz', chapter: '第三章 · 海空自由探险', title: '博学小博士', desc: '走进【静谧图书馆】，完成 1 次百科知识竞答或研读秘籍。', goalType: 'booksRead', target: 1, rewardCoins: 180, rewardXp: 95, rewardProsperity: 15 },
+
+  // === 第四章：梦想大镇长 ===
+  { id: 'q_gym_workout', chapter: '第四章 · 梦想大镇长', title: '元气健身达人', desc: '走进【活力健身房】，完成 1 次节奏健身锻炼。', goalType: 'workouts', target: 1, rewardCoins: 150, rewardXp: 85, rewardProsperity: 14 },
+  { id: 'q_explore_all', chapter: '第四章 · 梦想大镇长', title: '全镇大冒险家', desc: '逛遍小镇至少 9 栋不同的 3D 室内房间！', goalType: 'roomsVisitedCount', target: 9, rewardCoins: 300, rewardXp: 150, rewardProsperity: 26 },
+  { id: 'q_decorate_town', chapter: '第四章 · 梦想大镇长', title: '建设地标风景', desc: '走进【小镇管理处】，建造 1 处小镇标志性风景！', goalType: 'decorationsBuilt', target: 1, rewardCoins: 260, rewardXp: 130, rewardProsperity: 24 },
 ];
 
 export const BUILDINGS = {

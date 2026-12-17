@@ -1,21 +1,83 @@
 import * as THREE from 'three';
 import { createNPC } from './character.js';
 import { createFloatingLabel } from './townWorld.js';
+import { createTownTextures } from './textures.js';
 
-function createRoomShell({ w = 13, d = 11, h = 4.6, floorColor, wallColor, trimColor = 0x9c6644, hasWindow = true }) {
+function createPottedPlant(x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const pot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.24, 0.48, 12),
+    new THREE.MeshStandardMaterial({ color: 0xc97b5d, roughness: 0.8 })
+  );
+  pot.position.y = 0.24;
+  pot.castShadow = true;
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.06, 0.8, 8),
+    new THREE.MeshStandardMaterial({ color: 0x6f4e37 })
+  );
+  stem.position.y = 0.72;
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x40916c, roughness: 0.7 });
+  [
+    [0, 1.25, 0, 0.42],
+    [-0.25, 1.05, 0.15, 0.3],
+    [0.25, 1.08, -0.1, 0.32],
+  ].forEach(([lx, ly, lz, r]) => {
+    const lf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
+    lf.position.set(lx, ly, lz);
+    lf.castShadow = true;
+    g.add(lf);
+  });
+  g.add(pot, stem);
+  return g;
+}
+
+function createFloorLamp(x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.28, 0.08, 12),
+    new THREE.MeshStandardMaterial({ color: 0x8b5e3c })
+  );
+  base.position.y = 0.04;
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.04, 2.05, 8),
+    new THREE.MeshStandardMaterial({ color: 0xd4a373, metalness: 0.3 })
+  );
+  pole.position.y = 1.06;
+  const shade = new THREE.Mesh(
+    new THREE.ConeGeometry(0.42, 0.48, 14, 1, true),
+    new THREE.MeshStandardMaterial({
+      color: 0xfff3cc,
+      emissive: 0xffc300,
+      emissiveIntensity: 0.55,
+      side: THREE.DoubleSide,
+    })
+  );
+  shade.position.y = 2.15;
+  g.add(base, pole, shade);
+  return g;
+}
+
+function createRoomShell({ w = 14, d = 12, h = 4.8, floorColor, wallColor, trimColor = 0x9c6644, hasWindow = true }) {
   const group = new THREE.Group();
+  const textures = createTownTextures();
 
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({ color: floorColor, roughness: 0.85 })
+    new THREE.MeshStandardMaterial({
+      color: floorColor,
+      map: textures.woodParquet,
+      roughness: 0.78,
+    })
   );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   floor.name = 'WalkableGround';
   group.add(floor);
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.9 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.8 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.88 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.75 });
 
   const backWall = new THREE.Mesh(new THREE.BoxGeometry(w + 0.4, h, 0.3), wallMat);
   backWall.position.set(0, h / 2, -d / 2);
@@ -32,44 +94,74 @@ function createRoomShell({ w = 13, d = 11, h = 4.6, floorColor, wallColor, trimC
   rightWall.receiveShadow = true;
   group.add(rightWall);
 
-  const backTrim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.25, 0.36), trimMat);
-  backTrim.position.set(0, 0.125, -d / 2 + 0.04);
-  group.add(backTrim);
+  // Wainscoting & Crown Molding
+  const backTrim = new THREE.Mesh(new THREE.BoxGeometry(w, 0.85, 0.36), trimMat);
+  backTrim.position.set(0, 0.425, -d / 2 + 0.04);
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 0.22, 0.42), trimMat);
+  crown.position.set(0, h - 0.11, -d / 2 + 0.06);
+  group.add(backTrim, crown);
+
+  // Framed AI-generated Storybook Painting on Left Wall!
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 1.85, 2.35),
+    new THREE.MeshStandardMaterial({ color: 0xd4a373, metalness: 0.25, roughness: 0.45 })
+  );
+  frame.position.set(-w / 2 + 0.18, 2.55, 1.2);
+  const art = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.05, 1.55),
+    new THREE.MeshStandardMaterial({ map: textures.painting, roughness: 0.5 })
+  );
+  art.rotation.y = Math.PI / 2;
+  art.position.set(-w / 2 + 0.26, 2.55, 1.2);
+  group.add(frame, art);
+
+  // Corner Potted Plants & Warm Glowing Floor Lamps
+  group.add(createPottedPlant(-w / 2 + 0.85, d / 2 - 1.2));
+  group.add(createPottedPlant(w / 2 - 0.85, d / 2 - 1.2));
+  group.add(createFloorLamp(-w / 2 + 0.85, -d / 2 + 0.85));
+  group.add(createFloorLamp(w / 2 - 0.85, -d / 2 + 0.85));
 
   if (hasWindow) {
-    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.8, 0.16), trimMat);
-    winFrame.position.set(0, 2.55, -d / 2 + 0.16);
+    const winFrame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.0, 0.18), trimMat);
+    winFrame.position.set(0, 2.7, -d / 2 + 0.16);
     const winGlass = new THREE.Mesh(
-      new THREE.BoxGeometry(2.45, 1.48, 0.2),
+      new THREE.BoxGeometry(2.8, 1.65, 0.22),
       new THREE.MeshStandardMaterial({
         color: 0xd8f3ff,
         emissive: 0xfff3b0,
-        emissiveIntensity: 0.4,
+        emissiveIntensity: 0.45,
       })
     );
-    winGlass.position.set(0, 2.55, -d / 2 + 0.17);
+    winGlass.position.set(0, 2.7, -d / 2 + 0.17);
+    // Soft Pastel Curtains flanking window
+    const curtMat = new THREE.MeshStandardMaterial({ color: 0xffccd5, roughness: 0.9 });
+    [-1.55, 1.55].forEach((cx) => {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.3, 10), curtMat);
+      c.position.set(cx, 2.65, -d / 2 + 0.28);
+      group.add(c);
+    });
     group.add(winFrame, winGlass);
   }
 
   const exitMat = new THREE.Mesh(
-    new THREE.BoxGeometry(2.4, 0.05, 1.3),
+    new THREE.BoxGeometry(2.6, 0.05, 1.4),
     new THREE.MeshStandardMaterial({
       color: 0xffd166,
       emissive: 0xffb703,
-      emissiveIntensity: 0.2,
+      emissiveIntensity: 0.25,
     })
   );
-  exitMat.position.set(0, 0.025, d / 2 - 0.85);
+  exitMat.position.set(0, 0.025, d / 2 - 0.9);
   group.add(exitMat);
 
   const exitLabel = createFloatingLabel('🚪 走出房间', '#fff8e7', '#6c4f3d');
   exitLabel.scale.set(2.8, 0.75, 1);
-  exitLabel.position.set(0, 1.55, d / 2 - 0.85);
+  exitLabel.position.set(0, 1.55, d / 2 - 0.9);
   group.add(exitLabel);
 
   return {
     group,
-    bounds: { minX: -w / 2 + 0.9, maxX: w / 2 - 0.9, minZ: -d / 2 + 0.9, maxZ: d / 2 - 0.7 },
+    bounds: { minX: -w / 2 + 0.95, maxX: w / 2 - 0.95, minZ: -d / 2 + 0.95, maxZ: d / 2 - 0.75 },
   };
 }
 
@@ -161,8 +253,35 @@ export function buildInterior(roomId) {
     colliders.push({ minX: 2.8, maxX: 5.5, minZ: -4.1, maxZ: -0.9 });
     interactables.push({ id: 'home_bake', type: 'action', action: 'bake', x: 2.4, z: -2.3, radius: 2.3, label: '使用烘焙台制作甜点' });
 
-    interactables.push({ id: 'exit_room', type: 'exit', x: 0, z: 4.5, radius: 2.0, label: '走出棠棠的小屋' });
-    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.1 } };
+    // Playable 3D Grand Piano (left-front!)
+    const piano = new THREE.Group();
+    piano.position.set(-4.3, 0, 1.6);
+    const pBody = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, 1.05, 1.25),
+      new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.25, metalness: 0.15 })
+    );
+    pBody.position.y = 0.72;
+    pBody.castShadow = true;
+    const keys = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.38), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    keys.position.set(0, 0.84, 0.65);
+    const pLabel = createFloatingLabel('🎹 弹奏钢琴');
+    pLabel.scale.set(2.5, 0.68, 1);
+    pLabel.position.set(0, 2.05, 0);
+    piano.add(pBody, keys, pLabel);
+    root.add(piano);
+
+    // Cozy Plush Sofa & Tea Table (right-front)
+    const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.72, 1.0), new THREE.MeshStandardMaterial({ color: 0xffb3c1 }));
+    sofa.position.set(4.1, 0.36, 1.7);
+    const teaTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.45, 14), new THREE.MeshStandardMaterial({ color: 0xd4a373 }));
+    teaTbl.position.set(4.1, 0.22, 0.45);
+    root.add(sofa, teaTbl);
+
+    interactables.push(
+      { id: 'home_piano', type: 'action', action: 'piano', x: -3.2, z: 2.3, radius: 2.2, label: '坐下来弹奏 🎹 小镇钢琴' },
+      { id: 'exit_room', type: 'exit', x: 0, z: 4.9, radius: 2.2, label: '走出棠棠的小屋' }
+    );
+    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.3 } };
   }
 
   // 2. 暖暖杂货铺
@@ -204,12 +323,29 @@ export function buildInterior(roomId) {
       { minX: -5.8, maxX: -3.9, minZ: -2.8, maxZ: 1.8 },
       { minX: 3.9, maxX: 5.8, minZ: -2.8, maxZ: 1.8 }
     );
+    // Mystery Blind Box Capsule Machine in Shop!
+    const gacha = new THREE.Group();
+    gacha.position.set(-3.2, 0, 2.2);
+    const gBase = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.1, 1.0), new THREE.MeshStandardMaterial({ color: 0xff6b7a }));
+    gBase.position.y = 0.55;
+    const gDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
+    );
+    gDome.position.y = 1.45;
+    const gLbl = createFloatingLabel('🎁 惊喜盲盒机');
+    gLbl.scale.set(2.6, 0.7, 1);
+    gLbl.position.set(0, 2.5, 0);
+    gacha.add(gBase, gDome, gLbl);
+    root.add(gacha);
+
     interactables.push(
       { id: 'shop_counter', type: 'action', action: 'shop_market', x: 0, z: -0.7, radius: 2.6, label: '在杂货铺买种子 / 卖农产品' },
       { id: 'shop_supplies', type: 'action', action: 'shop_supplies', x: 3.2, z: 0, radius: 2.2, label: '购买元气果汁与神奇化肥' },
-      { id: 'exit_room', type: 'exit', x: 0, z: 4.5, radius: 2.0, label: '走出暖暖杂货铺' }
+      { id: 'shop_gacha', type: 'action', action: 'mystery_box', x: -3.2, z: 2.2, radius: 2.2, label: '扭一个【🎁 神秘惊喜盲盒】（🪙50）' },
+      { id: 'exit_room', type: 'exit', x: 0, z: 4.9, radius: 2.2, label: '走出暖暖杂货铺' }
     );
-    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.1 } };
+    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.3 } };
   }
 
   // 3. 活力健身房
@@ -371,13 +507,22 @@ export function buildInterior(roomId) {
     cushion2.position.set(3.6, 0.08, -0.2);
     root.add(cushion2, cat2);
 
+    // Cat Cafe Board Game Table (Memory Match Mini-Game!)
+    const gameTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.85, 0.78, 16), new THREE.MeshStandardMaterial({ color: 0xf4a261 }));
+    gameTbl.position.set(3.5, 0.39, 2.2);
+    const gtLbl = createFloatingLabel('🃏 萌宠翻翻乐小游戏');
+    gtLbl.scale.set(3.1, 0.76, 1);
+    gtLbl.position.set(3.5, 1.85, 2.2);
+    root.add(gameTbl, gtLbl);
+
     colliders.push({ minX: -2.8, maxX: 2.8, minZ: -3.3, maxZ: -1.7 });
     interactables.push(
       { id: 'cafe_bar', type: 'action', action: 'cafe_modal', x: 0, z: -1.0, radius: 2.5, label: '点一杯猫爪咖啡 / 咖啡师兼职赚钱' },
       { id: 'cafe_cat', type: 'action', action: 'pet_cat', x: -3.6, z: 0.2, radius: 2.1, label: '摸摸软绵绵的橘猫布丁 🐱' },
-      { id: 'exit_room', type: 'exit', x: 0, z: 4.5, radius: 2.0, label: '走出猫猫咖啡馆' }
+      { id: 'cafe_memory', type: 'action', action: 'memory_game', x: 3.5, z: 2.2, radius: 2.3, label: '玩【🃏 猫咖萌宠翻翻乐】赢金币与绿钞！' },
+      { id: 'exit_room', type: 'exit', x: 0, z: 4.9, radius: 2.2, label: '走出猫猫咖啡馆' }
     );
-    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.1 } };
+    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.3 } };
   }
 
   // 6. 霓裳精品服装店 (NEW)
@@ -490,11 +635,20 @@ export function buildInterior(roomId) {
       { minX: -5.6, maxX: -4.1, minZ: -3.5, maxZ: 2.5 },
       { minX: 4.1, maxX: 5.6, minZ: -3.5, maxZ: 2.5 }
     );
+    // Library Trivia Quiz Podium
+    const quizDesk = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.05, 1.0), new THREE.MeshStandardMaterial({ color: 0x6d597a }));
+    quizDesk.position.set(2.8, 0.52, 1.8);
+    const qLbl = createFloatingLabel('🧠 小镇百科竞答赢绿钞');
+    qLbl.scale.set(3.2, 0.78, 1);
+    qLbl.position.set(2.8, 2.05, 1.8);
+    root.add(quizDesk, qLbl);
+
     interactables.push(
       { id: 'library_study', type: 'action', action: 'library_modal', x: 0, z: -0.7, radius: 2.6, label: '研读农业/商业/体能永久秘籍 📚' },
-      { id: 'exit_room', type: 'exit', x: 0, z: 4.5, radius: 2.0, label: '走出静谧图书馆' }
+      { id: 'library_trivia', type: 'action', action: 'trivia_game', x: 2.8, z: 1.8, radius: 2.3, label: '挑战【🧠 小镇百科知识竞答】赢绿钞！' },
+      { id: 'exit_room', type: 'exit', x: 0, z: 4.9, radius: 2.2, label: '走出静谧图书馆' }
     );
-    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.1 } };
+    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.3 } };
   }
 
   // 9. 仁心小诊所 (NEW)

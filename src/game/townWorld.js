@@ -278,6 +278,64 @@ function createTownshipBuilding(def, textures, windowMaterials) {
   atticWin.position.set(0, 0.5 + h + 0.9, d / 2 + 0.42);
   group.add(atticWin);
 
+  // === STORYBOOK ARCHITECTURAL UPGRADES: Side Wing + Dormer + Porch Lantern + Garden Hedges ===
+  // 1. Charming Side Wing Extension with its own pitched roof!
+  const wingW = 2.1;
+  const wingH = h * 0.68;
+  const wingD = d * 0.64;
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW, wingH, wingD), wallMat);
+  wing.position.set(w / 2 + wingW / 2 - 0.15, 0.5 + wingH / 2, -0.35);
+  wing.castShadow = true;
+  wing.receiveShadow = true;
+  const wingRoof = new THREE.Mesh(new THREE.ConeGeometry(wingW * 0.92, 1.35, 4), roofMat);
+  wingRoof.position.set(w / 2 + wingW / 2 - 0.15, 0.5 + wingH + 0.65, -0.35);
+  wingRoof.rotation.y = Math.PI / 4;
+  wingRoof.castShadow = true;
+  const wingWin = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.2), winMat);
+  wingWin.position.set(w / 2 + wingW / 2 - 0.15, 0.5 + wingH * 0.55, -0.35 + wingD / 2 + 0.04);
+  group.add(wing, wingRoof, wingWin);
+
+  // 2. Roof Dormer Window jutting from the roof slope!
+  const dormerBox = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.05, 1.15), wallMat);
+  dormerBox.position.set(-w * 0.24, 0.5 + h + 0.85, d * 0.18);
+  const dormerRoof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.72, 4), roofMat);
+  dormerRoof.position.set(-w * 0.24, 0.5 + h + 1.65, d * 0.18);
+  dormerRoof.rotation.y = Math.PI / 4;
+  const dormerWin = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.15), winMat);
+  dormerWin.position.set(-w * 0.24, 0.5 + h + 0.85, d * 0.18 + 0.56);
+  group.add(dormerBox, dormerRoof, dormerWin);
+
+  // 3. Porch Timber Pillars + Hanging Warm Brass Lantern
+  [-1.25, 1.25].forEach((px) => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.5, 8), timberMat);
+    post.position.set(px, 1.5, d / 2 + 0.95);
+    post.castShadow = true;
+    group.add(post);
+  });
+  const lanternBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffb703, emissiveIntensity: 0.85 })
+  );
+  lanternBulb.position.set(0, 2.68, d / 2 + 0.95);
+  group.add(lanternBulb);
+
+  // 4. Sculpted Lush Garden Hedges & Flowering Bushes hugging the foundation!
+  const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x45a86a, roughness: 0.88 });
+  const bloomMat = new THREE.MeshStandardMaterial({ color: def.roofColor, roughness: 0.6 });
+  [
+    [-w / 2 - 0.15, d / 2 + 0.45, 0.55],
+    [-w / 2 + 0.55, d / 2 + 0.52, 0.42],
+    [w / 2 + 0.15, d / 2 + 0.45, 0.55],
+    [w / 2 - 0.55, d / 2 + 0.52, 0.42],
+  ].forEach(([hx, hz, hr]) => {
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(hr, 1), hedgeMat);
+    bush.position.set(hx, hr * 0.65, hz);
+    bush.castShadow = true;
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), bloomMat);
+    fl.position.set(hx, hr * 1.18, hz + 0.18);
+    group.add(bush, fl);
+  });
+
   // 7. Signature 3D Rooftop / Facade Landmarks per Building Style!
   const roofTopY = 0.5 + h + rh;
   if (def.style === 'clocktower') {

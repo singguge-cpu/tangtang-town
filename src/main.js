@@ -84,6 +84,7 @@ const engine = new TownEngine(container, gameState, {
   onSkyRingPass() {
     gameState.state.coins += 60;
     gameState.state.prosperity += 4;
+    gameState.state.stats.skyRings += 1;
     gameState.addXp(30);
     sound.playLevelUp();
     ui?.showToast('✨ 穿越空中金色光环！飞行特技奖励 +🪙60 · ⭐+30 · 🌸+4！', 'gold');
@@ -94,6 +95,7 @@ const engine = new TownEngine(container, gameState, {
     gameState.state.coins += chest.coins;
     gameState.state.cash += chest.cash;
     gameState.state.prosperity += 6;
+    gameState.state.stats.chestsOpened = gameState.state.openedChests.length;
     gameState.addXp(40);
     engine.spawnParticles(chest.x, 0.8, chest.z, 0xffd166, 24);
     engine.syncWorld();
@@ -253,6 +255,10 @@ const engine = new TownEngine(container, gameState, {
     else if (action === 'wardrobe') ui.openWardrobeModal();
     else if (action === 'bake') ui.openBakeModal();
     else if (action === 'sleep') ui.openSleepModal();
+    else if (action === 'piano') ui.openPianoModal();
+    else if (action === 'mystery_box') ui.openMysteryBoxModal();
+    else if (action === 'memory_game') ui.openMemoryGameModal();
+    else if (action === 'trivia_game') ui.openTriviaModal();
     else if (action === 'townhall_manage') ui.openTownHallModal('upgrades');
     else if (action === 'townhall_decor') ui.openTownHallModal('decor');
   },

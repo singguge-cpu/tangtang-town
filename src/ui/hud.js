@@ -360,6 +360,7 @@ export class TownUI {
         const card = document.createElement('div');
         card.className = `quest-item ${done ? 'ready' : ''}`;
         card.innerHTML = `
+          ${q.chapter ? `<div style="font-size:0.68rem;font-weight:800;color:var(--mint);margin-bottom:2px;">${q.chapter}</div>` : ''}
           <div class="quest-title-row">
             <span>${done ? '✅' : '📌'} ${q.title}</span>
             <span>${prog}/${q.target}</span>
@@ -1918,6 +1919,190 @@ export class TownUI {
       });
     };
     this.openModal('🐾', '萌宠同行与幸运转盘', '领养可爱 3D 小宠物陪伴漫步，每天还能免费抽幸运转盘！', render, 'pets');
+  }
+
+  // === PLAYABLE 8-KEY HOME PIANO MODAL ===
+  openPianoModal() {
+    const notes = [
+      { label: 'Do', freq: 523.25, color: '#ff758f' },
+      { label: 'Re', freq: 587.33, color: '#ff9f1c' },
+      { label: 'Mi', freq: 659.25, color: '#ffd166' },
+      { label: 'Fa', freq: 698.46, color: '#52b788' },
+      { label: 'Sol', freq: 783.99, color: '#4ea8de' },
+      { label: 'La', freq: 880.0, color: '#7b61ff' },
+      { label: 'Si', freq: 987.77, color: '#e84393' },
+      { label: 'Do+', freq: 1046.5, color: '#ff6b7a' },
+    ];
+    this.openModal(
+      '🎹',
+      '棠棠的小屋钢琴',
+      '点击琴键自由弹奏悠扬旋律，舒缓心情还能恢复一点体力哦！',
+      (body) => {
+        body.innerHTML = `
+          <div style="display:flex;gap:8px;justify-content:center;padding:16px 0;flex-wrap:wrap;" id="piano-keys"></div>
+          <p style="text-align:center;color:var(--text-muted);font-size:0.86rem;margin-top:8px;">✨ 试试弹一段《小星星》：Do Do Sol Sol La La Sol ～</p>
+        `;
+        const row = body.querySelector('#piano-keys');
+        notes.forEach((n) => {
+          const k = document.createElement('button');
+          k.style.cssText = `width:64px;height:140px;border-radius:14px;border:2px solid #e6ccb2;background:#fff;box-shadow:0 6px 14px rgba(0,0,0,0.1);font-weight:900;font-size:0.95rem;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-bottom:14px;border-bottom:8px solid ${n.color};transition:transform 0.08s;`;
+          k.textContent = n.label;
+          k.addEventListener('pointerdown', () => {
+            k.style.transform = 'translateY(4px)';
+            sound.playTone(n.freq, 0.35, 'triangle', 0.16, 0);
+            this.gs.restoreStamina(1);
+          });
+          k.addEventListener('pointerup', () => (k.style.transform = ''));
+          k.addEventListener('pointerleave', () => (k.style.transform = ''));
+          row.appendChild(k);
+        });
+      },
+      'piano'
+    );
+  }
+
+  // === CAT CAFE MEMORY CARD MATCH MINI-GAME ===
+  openMemoryGameModal() {
+    const emojis = ['🐱', '🍓', '🍰', '🌻', '🚁', '🚂'];
+    const deck = [...emojis, ...emojis].sort(() => Math.random() - 0.5);
+    let flipped = [];
+    let matched = new Set();
+    let locked = false;
+
+    this.openModal(
+      '🃏',
+      '猫咖萌宠翻翻乐',
+      '翻开相同图案配对！全部配对成功立得 🪙 120 金币 + 💵 2 绿钞！',
+      (body) => {
+        const grid = document.createElement('div');
+        grid.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:380px;margin:8px auto;';
+        deck.forEach((em, idx) => {
+          const btn = document.createElement('button');
+          btn.style.cssText =
+            'height:76px;border-radius:16px;border:2px solid #e6ccb2;background:#fff5e6;font-size:1.9rem;cursor:pointer;font-weight:900;transition:transform 0.15s;';
+          btn.textContent = '🐾';
+          btn.addEventListener('click', () => {
+            if (locked || matched.has(idx) || flipped.some((f) => f.idx === idx)) return;
+            sound.playClick();
+            btn.textContent = em;
+            btn.style.background = '#fff';
+            flipped.push({ idx, em, btn });
+
+            if (flipped.length === 2) {
+              locked = true;
+              const [a, b] = flipped;
+              if (a.em === b.em) {
+                matched.add(a.idx);
+                matched.add(b.idx);
+                a.btn.style.borderColor = '#2a9d8f';
+                b.btn.style.borderColor = '#2a9d8f';
+                sound.playHarvest();
+                flipped = [];
+                locked = false;
+                if (matched.size === deck.length) {
+                  this.gs.state.coins += 120;
+                  this.gs.state.cash += 2;
+                  this.gs.state.stats.cafeVisits += 1;
+                  this.gs.addXp(45);
+                  sound.playLevelUp();
+                  this.showToast('🎉 翻翻乐通关！获得 🪙120 金币 + 💵2 绿钞 + ⭐45！', 'gold');
+                  setTimeout(() => this.closeModal(), 900);
+                }
+              } else {
+                setTimeout(() => {
+                  a.btn.textContent = '🐾';
+                  b.btn.textContent = '🐾';
+                  a.btn.style.background = '#fff5e6';
+                  b.btn.style.background = '#fff5e6';
+                  flipped = [];
+                  locked = false;
+                }, 650);
+              }
+            }
+          });
+          grid.appendChild(btn);
+        });
+        body.appendChild(grid);
+      },
+      'memory'
+    );
+  }
+
+  // === LIBRARY TRIVIA QUIZ MINI-GAME ===
+  openTriviaModal() {
+    const questions = [
+      { q: '在《棠棠的小镇》中，哪种农作物种子可以免费无限播种？', opts: ['金色小麦 🌾', '彩虹郁金香 🌷', '黄金南瓜 🎃'], ans: 0 },
+      { q: '想要把牛奶加工成黄金奶酪，应该去哪里操作？', opts: ['活力健身房 🏋️', '小镇加工厂 / 烘焙坊 🏭', '星光小影院 🎬'], ans: 1 },
+      { q: '驾驶梦想观光直升机升空后，穿过高空什么物体能拿特技奖励？', opts: ['金色光环 ✨', '红绿灯 🚦', '路边花坛 🌺'], ans: 0 },
+      { q: '北侧的梦想小火车发车返站后，会为你带回什么稀有物资？', opts: ['红砖、玻璃与木板建材 🧱', '电影票 🎟️', '哑铃 🏋️'], ans: 0 },
+    ];
+    const picked = questions[Math.floor(Math.random() * questions.length)];
+    this.openModal(
+      '🧠',
+      '小镇百科知识竞答',
+      '答对题目立刻赢取 🪙 90 金币 + 💵 2 绿钞 + ⭐ 40 经验！',
+      (body) => {
+        body.innerHTML = `
+          <h3 style="font-size:1.08rem;line-height:1.6;margin-bottom:16px;">${picked.q}</h3>
+          <div style="display:flex;flex-direction:column;gap:10px;" id="quiz-opts"></div>
+        `;
+        const wrap = body.querySelector('#quiz-opts');
+        picked.opts.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'btn-secondary';
+          btn.style.cssText = 'text-align:left;padding:13px 16px;font-size:0.95rem;';
+          btn.textContent = opt;
+          btn.addEventListener('click', () => {
+            if (idx === picked.ans) {
+              this.gs.state.coins += 90;
+              this.gs.state.cash += 2;
+              this.gs.state.stats.booksRead = Math.max(1, this.gs.state.stats.booksRead + 1);
+              this.gs.addXp(40);
+              sound.playLevelUp();
+              this.showToast('🎉 回答正确！博学爷爷奖励你 🪙90 金币 + 💵2 绿钞！', 'gold');
+              this.closeModal();
+            } else {
+              sound.playWorkoutMiss();
+              this.showToast('哎呀答错啦，再仔细想想看哦～');
+            }
+          });
+          wrap.appendChild(btn);
+        });
+      },
+      'trivia'
+    );
+  }
+
+  // === SHOP MYSTERY BLIND BOX MODAL ===
+  openMysteryBoxModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      body.innerHTML = `
+        <div style="text-align:center;padding:16px 6px;">
+          <div style="font-size:3.6rem;margin-bottom:10px;">🎁</div>
+          <h3>暖暖杂货铺 · 神秘惊喜盲盒机</h3>
+          <p style="color:var(--text-muted);margin:8px 0 20px;">每次仅需 🪙 50 金币，随机开出高额金币、梦想绿钞、神奇化肥或稀有红砖建材！</p>
+          <button class="btn-primary btn-large" id="btn-pull-gacha" ${s.coins < 50 ? 'disabled' : ''}>🎲 扭一个盲盒（🪙 50）</button>
+        </div>
+      `;
+      body.querySelector('#btn-pull-gacha').addEventListener('click', () => {
+        if (s.coins < 50) return;
+        s.coins -= 50;
+        const pool = [
+          { msg: '🪙 120 金币暴击大奖！', fn: () => (s.coins += 120) },
+          { msg: '💵 4 张梦想绿钞！', fn: () => (s.cash += 4) },
+          { msg: '✨ 3 份神奇加速肥！', fn: () => (s.consumables.fertilizer += 3) },
+          { msg: '🧱 2 块红砖 + 🪟 2 块玻璃建材！', fn: () => { s.materials.bricks += 2; s.materials.glass += 2; } },
+        ];
+        const win = pool[Math.floor(Math.random() * pool.length)];
+        win.fn();
+        this.gs.addXp(25);
+        sound.playLevelUp();
+        this.showToast(`🎁 盲盒开出：${win.msg}`, 'gold');
+        render(body);
+      });
+    };
+    this.openModal('🎁', '神秘惊喜盲盒机', '试试手气，开出小镇稀有好礼！', render, 'gacha');
   }
 
   // === HELP & SAVE MODAL ===

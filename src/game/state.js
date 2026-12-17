@@ -205,6 +205,8 @@ export function createDefaultState() {
       animalsHarvested: 0,
       heliOrders: 0,
       trainsSent: 0,
+      skyRings: 0,
+      chestsOpened: 0,
     },
     claimedQuests: [],
   };
