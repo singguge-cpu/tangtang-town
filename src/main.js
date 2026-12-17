@@ -3,11 +3,13 @@ import { gameState } from './game/state.js';
 import { TownEngine } from './game/engine.js';
 import { TownUI } from './ui/hud.js';
 import { CROPS, VILLAGER_GREETINGS } from './game/data.js';
+import { VEHICLE_DEFS } from './game/vehicles.js';
 import { sound } from './game/audio.js';
 
 const container = document.getElementById('canvas-container');
 
 let ui = null;
+let lastBusTipTime = 0;
 
 const engine = new TownEngine(container, gameState, {
   onTransition(text, midFn) {
@@ -21,10 +23,82 @@ const engine = new TownEngine(container, gameState, {
   },
   onCameraModeChange(mode) {
     ui?.updateCameraButton(mode);
-    ui?.showToast(mode === 'overview' ? '🔭 已切换【梦想城镇全景俯视视角】' : '👧 已切换【跟随棠棠漫步视角】');
+    ui?.showToast(mode === 'overview' ? '🔭 已切换【全景俯视视角】' : '👧 已切换【跟随棠棠视角】');
   },
   onPromptUpdate(promptData) {
     ui?.updatePrompt(promptData);
+  },
+  onVehicleBoardRequest(vehicleId) {
+    const def = VEHICLE_DEFS[vehicleId];
+    if (!def) return;
+    if (!gameState.state.ownedVehicles.includes(vehicleId)) {
+      ui?.openGarageModal();
+      ui?.showToast(`${def.emoji} ${def.name} 需要先在车库解锁（🪙 ${def.cost}）哦！`);
+      return;
+    }
+    sound.playHarvest();
+    engine.boardVehicle(vehicleId, false);
+  },
+  onVehicleChange(vehicleDef) {
+    ui?.updateVehicleHUD(vehicleDef);
+    if (vehicleDef) {
+      if (vehicleDef.type === 'air') {
+        ui?.showToast('🚁 已登上梦想观光直升机！按住 Space 升空俯瞰全镇，按 E/G 随时自由降落！', 'gold');
+      } else {
+        ui?.showToast(`已驾驶 ${vehicleDef.emoji} ${vehicleDef.name}！WASD 驾驶 · H 鸣笛/警灯 · E 下车`, 'success');
+      }
+    }
+  },
+  onVehicleTelemetry(data) {
+    ui?.updateVehicleTelemetry(data);
+  },
+  onVehicleToast(msg) {
+    ui?.showToast(msg, 'success');
+  },
+  onVehicleHorn(vehicleDef, sirenOn) {
+    if (vehicleDef.id === 'bicycle') {
+      sound.playBell();
+      ui?.showToast('🚲 叮铃铃——！路人纷纷向棠棠招手！');
+    } else if (vehicleDef.id === 'police') {
+      sound.playSiren();
+      ui?.showToast(sirenOn ? '🚓 警灯爆闪已开启！小镇安全巡逻中！' : '🚓 警灯已关闭', 'success');
+    } else if (vehicleDef.id === 'bus') {
+      sound.playHorn();
+      const now = performance.now();
+      if (now - lastBusTipTime > 8000) {
+        lastBusTipTime = now;
+        gameState.state.coins += 18;
+        gameState.emit('change');
+        ui?.showToast('🚌 观光巴士鸣笛揽客成功！收到乘客车费 +🪙18！', 'gold');
+      } else {
+        ui?.showToast('🚌 嘟嘟——！阳光观光巴士经过广场！');
+      }
+    } else if (vehicleDef.type === 'air') {
+      sound.playBell();
+      ui?.showToast('🚁 塔台收到！祝棠棠飞行愉快，穿过金色光环有奖励哦！');
+    } else {
+      sound.playHorn();
+      ui?.showToast(`${vehicleDef.emoji} 嘀嘀——！`);
+    }
+  },
+  onSkyRingPass() {
+    gameState.state.coins += 60;
+    gameState.state.prosperity += 4;
+    gameState.addXp(30);
+    sound.playLevelUp();
+    ui?.showToast('✨ 穿越空中金色光环！飞行特技奖励 +🪙60 · ⭐+30 · 🌸+4！', 'gold');
+  },
+  onChestOpen(chest) {
+    if (gameState.state.openedChests.includes(chest.id)) return;
+    gameState.state.openedChests.push(chest.id);
+    gameState.state.coins += chest.coins;
+    gameState.state.cash += chest.cash;
+    gameState.state.prosperity += 6;
+    gameState.addXp(40);
+    engine.spawnParticles(chest.x, 0.8, chest.z, 0xffd166, 24);
+    engine.syncWorld();
+    sound.playLevelUp();
+    ui?.showToast(`🎁 开启神秘金色宝箱！获得 🪙${chest.coins} 金币 + 💵${chest.cash} 绿钞！`, 'gold');
   },
   onVillagerTalk(idx) {
     const v = VILLAGER_GREETINGS[idx] || VILLAGER_GREETINGS[0];

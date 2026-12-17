@@ -15,6 +15,7 @@ import {
   ANIMAL_PRODUCTS,
 } from '../game/data.js';
 import { getItemInfo } from '../game/state.js';
+import { VEHICLE_DEFS, PET_DEFS } from '../game/vehicles.js';
 import { sound } from '../game/audio.js';
 
 export class TownUI {
@@ -57,13 +58,25 @@ export class TownUI {
       btnToggleAudio: document.getElementById('btn-toggle-audio'),
       btnOpenHelp: document.getElementById('btn-open-help'),
       townshipDock: document.getElementById('township-dock'),
+      btnOpenGarage: document.getElementById('btn-open-garage'),
       btnOpenHeli: document.getElementById('btn-open-heli'),
       btnOpenTrain: document.getElementById('btn-open-train'),
       btnOpenBarns: document.getElementById('btn-open-barns'),
       btnOpenFactory: document.getElementById('btn-open-factory'),
+      btnOpenPets: document.getElementById('btn-open-pets'),
+      btnWeather: document.getElementById('btn-weather'),
       badgeHeli: document.getElementById('badge-heli'),
       badgeTrain: document.getElementById('badge-train'),
       badgeBarns: document.getElementById('badge-barns'),
+      vehicleHud: document.getElementById('vehicle-hud'),
+      vhEmoji: document.getElementById('vh-emoji'),
+      vhName: document.getElementById('vh-name'),
+      vhSpeed: document.getElementById('vh-speed'),
+      vhAlt: document.getElementById('vh-alt'),
+      btnVhUp: document.getElementById('btn-vh-up'),
+      btnVhDown: document.getElementById('btn-vh-down'),
+      btnVhHorn: document.getElementById('btn-vh-horn'),
+      btnVhExit: document.getElementById('btn-vh-exit'),
       modalBackdrop: document.getElementById('modal-backdrop'),
       modalIcon: document.getElementById('modal-icon'),
       modalTitle: document.getElementById('modal-title'),
@@ -80,7 +93,8 @@ export class TownUI {
     this.renderHUD();
     setInterval(() => {
       if (this.els.hudDay) {
-        this.els.hudDay.textContent = `第 ${this.gs.state.day} 天 · ${this.gs.getFormattedTime()}`;
+        const t = this.gs.getFormattedTime().split(' ')[1] || '09:00';
+        this.els.hudDay.textContent = `D${this.gs.state.day} ${t}`;
       }
       this.updateDockBadges();
     }, 1000);
@@ -95,7 +109,7 @@ export class TownUI {
       this.els.questPanel.classList.remove('hidden');
       this.els.townshipDock.classList.remove('hidden');
       this.engine.setPaused(false);
-      this.showToast('欢迎来到梦想城镇级《棠棠的小镇》！点击左侧 🚁 订单板 / 🚂 火车站 开始经营！', 'success');
+      this.showToast('欢迎来到《棠棠的小镇》！点左侧【🚗 载具】可随时驾驶汽车/警车/直升机飞上蓝天！', 'success');
     });
 
     this.els.btnToggleCam.addEventListener('click', () => {
@@ -104,10 +118,34 @@ export class TownUI {
       this.updateCameraButton(mode);
     });
 
+    this.els.btnWeather.addEventListener('click', () => {
+      const modes = ['auto', 'sunny', 'sakura', 'sunset', 'night'];
+      const labels = { auto: '🌤️ 自动昼夜', sunny: '☀️ 晴朗阳光', sakura: '🌸 浪漫樱花雨', sunset: '🌅 金色日落', night: '🌌 璀璨星夜萤火' };
+      const icons = { auto: '🌤️', sunny: '☀️', sakura: '🌸', sunset: '🌅', night: '🌌' };
+      const cur = this.gs.state.weatherMode || 'auto';
+      const next = modes[(modes.indexOf(cur) + 1) % modes.length];
+      this.gs.state.weatherMode = next;
+      this.els.btnWeather.textContent = icons[next];
+      sound.playClick();
+      this.showToast(`氛围已切换：${labels[next]}`, 'success');
+    });
+
+    this.els.btnOpenGarage.addEventListener('click', () => this.openGarageModal());
     this.els.btnOpenHeli.addEventListener('click', () => this.openHeliOrdersModal());
     this.els.btnOpenTrain.addEventListener('click', () => this.openTrainStationModal());
     this.els.btnOpenBarns.addEventListener('click', () => this.openBarnsModal());
     this.els.btnOpenFactory.addEventListener('click', () => this.openFactoryModal());
+    this.els.btnOpenPets.addEventListener('click', () => this.openPetsAndWheelModal());
+
+    // Vehicle HUD buttons (support press-and-hold for helicopter ascend/descend!)
+    this.els.btnVhUp.addEventListener('pointerdown', () => (this.engine.holdAscend = true));
+    this.els.btnVhUp.addEventListener('pointerup', () => (this.engine.holdAscend = false));
+    this.els.btnVhUp.addEventListener('pointerleave', () => (this.engine.holdAscend = false));
+    this.els.btnVhDown.addEventListener('pointerdown', () => (this.engine.holdDescend = true));
+    this.els.btnVhDown.addEventListener('pointerup', () => (this.engine.holdDescend = false));
+    this.els.btnVhDown.addEventListener('pointerleave', () => (this.engine.holdDescend = false));
+    this.els.btnVhHorn.addEventListener('click', () => this.engine.triggerVehicleHorn());
+    this.els.btnVhExit.addEventListener('click', () => this.engine.exitVehicle());
 
     this.els.interactPrompt.addEventListener('click', () => {
       if (this.currentPromptItem) {
@@ -173,7 +211,29 @@ export class TownUI {
       if (this.currentModal) return;
       if (e.code === 'KeyB') this.openBagModal();
       if (e.code === 'KeyM') this.openMapModal();
+      if (e.code === 'KeyV') this.openGarageModal();
     });
+  }
+
+  updateVehicleHUD(vehicleDef) {
+    if (!vehicleDef) {
+      this.els.vehicleHud.classList.add('hidden');
+      return;
+    }
+    this.els.vhEmoji.textContent = vehicleDef.emoji;
+    this.els.vhName.textContent = vehicleDef.name;
+    const isAir = vehicleDef.type === 'air';
+    this.els.vhAlt.classList.toggle('hidden', !isAir);
+    this.els.btnVhUp.classList.toggle('hidden', !isAir);
+    this.els.btnVhDown.classList.toggle('hidden', !isAir);
+    this.els.btnVhHorn.textContent = vehicleDef.id === 'police' ? '🚨 警灯/警笛' : isAir ? '📡 呼叫塔台' : '📢 鸣笛';
+    this.els.btnVhExit.textContent = isAir ? '🛬 自由降落' : '🚶 下车';
+    this.els.vehicleHud.classList.remove('hidden');
+  }
+
+  updateVehicleTelemetry({ speedKmh, altitude, isAir }) {
+    this.els.vhSpeed.textContent = `${speedKmh} km/h`;
+    if (isAir) this.els.vhAlt.textContent = `高度 ${altitude}m`;
   }
 
   showTransition(text, onMidpoint) {
@@ -227,7 +287,7 @@ export class TownUI {
 
   updateCameraButton(mode) {
     if (!this.els.btnToggleCam) return;
-    this.els.btnToggleCam.textContent = mode === 'overview' ? '👧 跟随棠棠' : '🔭 全景俯视';
+    this.els.btnToggleCam.textContent = mode === 'overview' ? '👧 跟随' : '🔭 全景';
   }
 
   updateDockBadges() {
@@ -254,16 +314,18 @@ export class TownUI {
   renderHUD() {
     const s = this.gs.state;
     this.els.hudLevel.textContent = `Lv.${s.level}`;
-    this.els.hudDay.textContent = `第 ${s.day} 天 · ${this.gs.getFormattedTime()}`;
-    this.els.hudStaminaText.textContent = `${Math.round(s.stamina)}/${s.maxStamina}`;
+    const tStr = this.gs.getFormattedTime().split(' ')[1] || '09:00';
+    this.els.hudDay.textContent = `D${s.day} ${tStr}`;
+    this.els.hudStaminaText.textContent = `${Math.round(s.stamina)}`;
     this.els.hudStaminaBar.style.width = `${Math.min(100, (s.stamina / s.maxStamina) * 100)}%`;
-    this.els.hudXpText.textContent = `${s.xp}/${s.xpToNext}`;
-    this.els.hudXpBar.style.width = `${Math.min(100, (s.xp / s.xpToNext) * 100)}%`;
+    const xpPct = Math.min(100, Math.round((s.xp / s.xpToNext) * 100));
+    this.els.hudXpText.textContent = `${xpPct}%`;
+    this.els.hudXpBar.style.width = `${xpPct}%`;
     this.els.hudCoins.textContent = s.coins;
     if (this.els.hudCash) this.els.hudCash.textContent = s.cash;
     if (this.els.hudPop) this.els.hudPop.textContent = s.population;
     this.els.hudProsperity.textContent = s.prosperity;
-    this.els.hudFitness.textContent = `Lv.${s.fitnessLevel}`;
+    this.els.hudFitness.textContent = `${s.fitnessLevel}`;
     this.els.hudJuiceCount.textContent = (s.consumables.juice || 0) + (s.consumables.tonic || 0);
     this.updateDockBadges();
 
@@ -1721,6 +1783,141 @@ export class TownUI {
       body.appendChild(grid);
     };
     this.openModal('🏭', '小镇综合加工厂', '把农作物和鲜奶鸡蛋加工成高价值商品，供应直升机与小火车！', render, 'factory');
+  }
+
+  // === VEHICLE GARAGE & SUMMON MODAL (NEW) ===
+  openGarageModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>🚗 5 款 3D 载具均停放在小镇各处，也可以在这里直接<strong>一键召唤驾驶</strong>！</span>
+          <span>金币：🪙 <strong>${s.coins}</strong></span>
+        </div>
+        <div class="card-grid" id="garage-grid"></div>
+      `;
+      const grid = body.querySelector('#garage-grid');
+      Object.values(VEHICLE_DEFS).forEach((v) => {
+        const owned = s.ownedVehicles.includes(v.id);
+        const active = this.engine.activeVehicleId === v.id;
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${v.emoji}</div>
+            <div class="item-info">
+              <h3>${v.name}</h3>
+              <p>${v.desc}</p>
+              <div class="item-meta">${v.type === 'air' ? '✈️ 自由 3D 飞行与任意降落' : `⚡ 极速 ${Math.round(v.speed * 3.2)} km/h`}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">${owned ? '已拥有' : `🪙 ${v.cost}`}</span>
+            <button class="${active ? 'btn-secondary' : owned ? 'btn-primary' : 'btn-mint'}" ${!owned && s.coins < v.cost ? 'disabled' : ''}>
+              ${active ? '正在驾驶中' : owned ? (v.type === 'air' ? '🚁 立即登机起飞' : '🚗 一键召唤驾驶') : '购买并驾驶'}
+            </button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (active) {
+            this.closeModal();
+            return;
+          }
+          if (!owned) {
+            if (s.coins < v.cost) return;
+            s.coins -= v.cost;
+            s.ownedVehicles.push(v.id);
+            s.prosperity += 12;
+            sound.playCoin();
+            this.gs.emit('change');
+          } else {
+            sound.playHarvest();
+          }
+          this.closeModal();
+          this.engine.boardVehicle(v.id, true);
+        });
+        grid.appendChild(card);
+      });
+    };
+    this.openModal('🚗', '棠棠的梦想车库（5 款可驾驶 3D 载具）', '自行车、敞篷车、观光公交、巡逻警车与自由飞行直升机！', render, 'garage');
+  }
+
+  // === PET COMPANION & DAILY LUCKY WHEEL MODAL (NEW) ===
+  openPetsAndWheelModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const canSpin = s.wheelSpinDay < s.day;
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>🎰 每日幸运转盘：每天免费抽一次大奖（金币 / 梦想绿钞 / 神奇化肥）！</span>
+          <button class="btn-primary" id="btn-spin-wheel" ${canSpin ? '' : 'disabled'}>
+            ${canSpin ? '🎁 免费抽奖' : '今日已抽取'}
+          </button>
+        </div>
+        <h3 style="margin:6px 0 12px;font-size:1rem;">🐾 选择你的 3D 随行小宠物（会在小镇里一直跟着棠棠！）</h3>
+        <div class="card-grid" id="pet-grid"></div>
+      `;
+
+      const spinBtn = body.querySelector('#btn-spin-wheel');
+      if (spinBtn && canSpin) {
+        spinBtn.addEventListener('click', () => {
+          s.wheelSpinDay = s.day;
+          const prizes = [
+            { label: '🪙 150 金币大礼包', fn: () => (s.coins += 150) },
+            { label: '💵 5 张梦想绿钞', fn: () => (s.cash += 5) },
+            { label: '✨ 3 份神奇加速肥', fn: () => (s.consumables.fertilizer += 3) },
+            { label: '🪙 100 金币 + 🌸10 繁荣度', fn: () => { s.coins += 100; s.prosperity += 10; } },
+          ];
+          const win = prizes[Math.floor(Math.random() * prizes.length)];
+          win.fn();
+          this.gs.save(true);
+          this.gs.emit('change');
+          sound.playLevelUp();
+          this.showToast(`🎰 幸运转盘抽中：${win.label}！`, 'gold');
+          render(body);
+        });
+      }
+
+      const grid = body.querySelector('#pet-grid');
+      Object.values(PET_DEFS).forEach((p) => {
+        const owned = s.ownedPets.includes(p.id);
+        const active = s.activePet === p.id;
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${p.emoji}</div>
+            <div class="item-info">
+              <h3>${p.name}</h3>
+              <p>${p.desc}</p>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">${owned ? '已领养' : `🪙 ${p.cost}`}</span>
+            <button class="${active ? 'btn-secondary' : 'btn-mint'}" ${active || (!owned && s.coins < p.cost) ? 'disabled' : ''}>
+              ${active ? '同行中' : owned ? '带上散步' : '领养并同行'}
+            </button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (!owned) {
+            if (s.coins < p.cost) return;
+            s.coins -= p.cost;
+            s.ownedPets.push(p.id);
+            sound.playCoin();
+          } else {
+            sound.playHarvest();
+          }
+          s.activePet = p.id;
+          this.engine.setPet(p.id);
+          this.gs.emit('change');
+          this.showToast(p.id === 'none' ? '让小宠物先回小屋休息啦' : `${p.emoji} ${p.name} 开心地跟在棠棠身后啦！`, 'success');
+          render(body);
+        });
+        grid.appendChild(card);
+      });
+    };
+    this.openModal('🐾', '萌宠同行与幸运转盘', '领养可爱 3D 小宠物陪伴漫步，每天还能免费抽幸运转盘！', render, 'pets');
   }
 
   // === HELP & SAVE MODAL ===

@@ -84,6 +84,21 @@ class SoundManager {
   playClick() {
     this.playTone(620, 0.05, 'sine', 0.07, 0);
   }
+
+  playHorn() {
+    this.playTone(392, 0.16, 'sawtooth', 0.08, 0);
+    this.playTone(493.88, 0.18, 'sawtooth', 0.08, 0.04);
+  }
+
+  playBell() {
+    this.playTone(1396.9, 0.12, 'sine', 0.11, 0);
+    this.playTone(1760, 0.18, 'sine', 0.1, 0.07);
+  }
+
+  playSiren() {
+    this.playTone(660, 0.18, 'triangle', 0.1, 0);
+    this.playTone(880, 0.22, 'triangle', 0.1, 0.16);
+  }
 }
 
 export const sound = new SoundManager();

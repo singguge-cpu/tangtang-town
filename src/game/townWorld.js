@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BUILDINGS, CROPS, BARNS, VILLAGER_GREETINGS } from './data.js';
 import { createNPC } from './character.js';
 import { createTownTextures } from './textures.js';
+import { VEHICLE_DEFS, createVehicleMesh } from './vehicles.js';
 
 export function createFloatingLabel(text, bgColor = '#fffaf0', textColor = '#3c2a21') {
   const canvas = document.createElement('canvas');
@@ -1213,6 +1214,219 @@ export function buildTownWorld(state) {
     if (windmillGroup.visible) bladesHub.rotation.z -= dt * 0.95;
   });
 
+  // === 13. SCENIC OCEAN HORIZON & LAYERED PASTEL MOUNTAINS (Stunning Helicopter Vista!) ===
+  const ocean = new THREE.Mesh(
+    new THREE.RingGeometry(68, 220, 64),
+    new THREE.MeshStandardMaterial({ color: 0x4cc9f0, roughness: 0.25, metalness: 0.08 })
+  );
+  ocean.rotation.x = -Math.PI / 2;
+  ocean.position.y = -0.25;
+  root.add(ocean);
+
+  const mountainColors = [0x89c2a3, 0x74b39b, 0x9bd1b5, 0xa8d5ba];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.15;
+    const dist = 105 + (i % 3) * 18;
+    const h = 18 + (i % 4) * 8;
+    const r = 16 + (i % 3) * 6;
+    const mtn = new THREE.Mesh(
+      new THREE.ConeGeometry(r, h, 7),
+      new THREE.MeshStandardMaterial({ color: mountainColors[i % mountainColors.length], roughness: 0.95 })
+    );
+    mtn.position.set(Math.cos(a) * dist, h / 2 - 1, Math.sin(a) * dist);
+    root.add(mtn);
+  }
+
+  // === 14. GIANT LAKESIDE FERRIS WHEEL (浪漫湖畔摩天轮!) ===
+  const ferris = new THREE.Group();
+  ferris.position.set(34, 0, 29);
+  const fBaseMat = new THREE.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.5 });
+  const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 13, 8), fBaseMat);
+  leg1.position.set(-2.6, 6.0, 0);
+  leg1.rotation.z = -0.22;
+  const leg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 13, 8), fBaseMat);
+  leg2.position.set(2.6, 6.0, 0);
+  leg2.rotation.z = 0.22;
+  ferris.add(leg1, leg2);
+
+  const wheelHub = new THREE.Group();
+  wheelHub.position.set(0, 12.2, 0.5);
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(7.2, 0.24, 10, 32),
+    new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb703, emissiveIntensity: 0.25 })
+  );
+  wheelHub.add(rim);
+  const gondolaColors = [0xff758f, 0x4ea8de, 0xffcb3b, 0x52b788, 0xa29bfe, 0xf4a261];
+  const gondolas = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.14, 14.4, 0.14), fBaseMat);
+    spoke.rotation.z = a;
+    wheelHub.add(spoke);
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 1.15, 1.1),
+      new THREE.MeshStandardMaterial({ color: gondolaColors[i % gondolaColors.length], roughness: 0.45 })
+    );
+    cabin.position.set(Math.cos(a) * 7.2, Math.sin(a) * 7.2, 0);
+    wheelHub.add(cabin);
+    gondolas.push(cabin);
+  }
+  ferris.add(wheelHub);
+  const ferrisLbl = createFloatingLabel('🎡 湖畔浪漫摩天轮', '#fff0f5', '#9d174d');
+  ferrisLbl.position.set(0, 21.2, 0);
+  ferris.add(ferrisLbl);
+  root.add(ferris);
+  animatedObjects.push((t, dt) => {
+    wheelHub.rotation.z += dt * 0.25;
+    gondolas.forEach((g) => (g.rotation.z = -wheelHub.rotation.z));
+  });
+
+  // === 15. 5 PARKED INTERACTIVE 3D VEHICLES ===
+  const vehicles = {};
+  Object.values(VEHICLE_DEFS).forEach((vDef) => {
+    const vObj = createVehicleMesh(vDef.id);
+    vObj.group.position.set(vDef.spawn.x, 0, vDef.spawn.z);
+    vObj.group.rotation.y = vDef.id === 'helicopter' ? 0.4 : Math.PI / 2;
+
+    const vLbl = createFloatingLabel(`${vDef.emoji} ${vDef.name}`, '#ffffff', '#1d3557');
+    vLbl.scale.set(3.4, 0.78, 1);
+    vLbl.position.set(0, vDef.id === 'bus' ? 3.8 : 2.9, 0);
+    vObj.group.add(vLbl);
+    vObj.label = vLbl;
+
+    root.add(vObj.group);
+    const inter = {
+      id: `vehicle_${vDef.id}`,
+      type: 'vehicle',
+      vehicleId: vDef.id,
+      x: vDef.spawn.x,
+      z: vDef.spawn.z,
+      radius: 3.1,
+      label: vDef.type === 'air' ? `登上 ${vDef.emoji} ${vDef.name} 升空驾驶！` : `乘坐并驾驶 ${vDef.emoji} ${vDef.name}`,
+    };
+    interactables.push(inter);
+    vehicles[vDef.id] = {
+      ...vObj,
+      def: vDef,
+      interactable: inter,
+      sirenOn: false,
+      isPiloted: false,
+    };
+  });
+
+  // === 16. 5 FLOATING GOLDEN SKY RINGS (Fly Helicopter Through for Rewards!) ===
+  const skyRingCoords = [
+    { x: 0, y: 14, z: 0 },
+    { x: 24, y: 16, z: 5 },
+    { x: -20, y: 15, z: 12 },
+    { x: 0, y: 17, z: -24 },
+    { x: 26, y: 18, z: 26 },
+  ];
+  const skyRings = skyRingCoords.map((c, idx) => {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(3.2, 0.28, 12, 28),
+      new THREE.MeshStandardMaterial({
+        color: 0xffd166,
+        emissive: 0xffb703,
+        emissiveIntensity: 0.65,
+        roughness: 0.25,
+      })
+    );
+    ring.position.set(c.x, c.y, c.z);
+    root.add(ring);
+    return { mesh: ring, cooldown: 0, baseY: c.y, idx };
+  });
+  animatedObjects.push((t, dt) => {
+    skyRings.forEach((r) => {
+      r.mesh.rotation.y = t * 1.1 + r.idx;
+      r.mesh.position.y = r.baseY + Math.sin(t * 2 + r.idx) * 0.6;
+      if (r.cooldown > 0) {
+        r.cooldown = Math.max(0, r.cooldown - dt);
+        r.mesh.visible = r.cooldown <= 0;
+      }
+    });
+  });
+
+  // === 17. 5 GOLDEN TREASURE CHESTS ACROSS THE 5 DISTRICTS ===
+  const chestCoords = [
+    { id: 'chest_plaza', x: -8.5, z: -6.5, coins: 85, cash: 2 },
+    { id: 'chest_market', x: 37, z: 3, coins: 110, cash: 2 },
+    { id: 'chest_lake', x: -10, z: 35, coins: 120, cash: 3 },
+    { id: 'chest_ferris', x: 30, z: 33, coins: 140, cash: 3 },
+    { id: 'chest_north', x: 25, z: -26, coins: 130, cash: 3 },
+  ];
+  const chestMeshes = {};
+  chestCoords.forEach((c) => {
+    const cg = new THREE.Group();
+    cg.position.set(c.x, 0, c.z);
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.72, 0.8),
+      new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.6 })
+    );
+    box.position.y = 0.36;
+    box.castShadow = true;
+    const goldBand = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.16, 0.85),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb703, emissiveIntensity: 0.45, metalness: 0.4 })
+    );
+    goldBand.position.y = 0.56;
+    cg.add(box, goldBand);
+    root.add(cg);
+    chestMeshes[c.id] = cg;
+
+    interactables.push({
+      id: c.id,
+      type: 'chest',
+      chest: c,
+      x: c.x,
+      z: c.z,
+      radius: 2.3,
+      label: '开启神秘金色宝箱 🎁',
+    });
+  });
+
+  // === 18. AMBIENT WEATHER PARTICLES (Sakura Petals / Night Fireflies) ===
+  const weatherParticles = [];
+  const petalGeo = new THREE.SphereGeometry(0.14, 6, 6);
+  const petalMat = new THREE.MeshBasicMaterial({ color: 0xffb7c5, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < 48; i++) {
+    const p = new THREE.Mesh(petalGeo, petalMat);
+    p.position.set((Math.random() - 0.5) * 90, 2 + Math.random() * 18, (Math.random() - 0.5) * 90);
+    p.visible = false;
+    root.add(p);
+    weatherParticles.push({ mesh: p, speedY: 1.2 + Math.random() * 1.4, drift: Math.random() * 6 });
+  }
+  let activeWeatherEffect = 'none'; // 'none' | 'sakura' | 'fireflies'
+  animatedObjects.push((t, dt) => {
+    if (activeWeatherEffect === 'none') return;
+    weatherParticles.forEach((wp) => {
+      if (activeWeatherEffect === 'sakura') {
+        wp.mesh.position.y -= wp.speedY * dt;
+        wp.mesh.position.x += Math.sin(t + wp.drift) * 0.9 * dt;
+        if (wp.mesh.position.y < 0.3) wp.mesh.position.y = 18 + Math.random() * 4;
+      } else {
+        wp.mesh.position.y += Math.sin(t * 2 + wp.drift) * 0.6 * dt;
+        wp.mesh.position.x += Math.cos(t + wp.drift) * 0.5 * dt;
+      }
+    });
+  });
+
+  function setWeatherEffect(mode) {
+    activeWeatherEffect = mode;
+    if (mode === 'sakura') {
+      petalMat.color.setHex(0xffb7c5);
+      weatherParticles.forEach((wp) => (wp.mesh.visible = true));
+    } else if (mode === 'fireflies') {
+      petalMat.color.setHex(0xffe066);
+      weatherParticles.forEach((wp) => {
+        wp.mesh.visible = true;
+        if (wp.mesh.position.y > 8) wp.mesh.position.y = 1.5 + Math.random() * 5;
+      });
+    } else {
+      weatherParticles.forEach((wp) => (wp.mesh.visible = false));
+    }
+  }
+
   function syncWithState(currentState) {
     currentState.farmPlots.forEach((p, idx) => rebuildPlotVisual(idx, p));
     Object.keys(decoGroups).forEach((key) => {
@@ -1220,6 +1434,9 @@ export function buildTownWorld(state) {
     });
     Object.keys(barnStars).forEach((id) => {
       barnStars[id].visible = currentState.barns[id]?.state === 'ready';
+    });
+    Object.keys(chestMeshes).forEach((id) => {
+      chestMeshes[id].visible = !currentState.openedChests.includes(id);
     });
   }
 
@@ -1238,8 +1455,11 @@ export function buildTownWorld(state) {
     root,
     colliders,
     interactables,
+    vehicles,
+    skyRings,
     syncWithState,
     setLampGlow,
+    setWeatherEffect,
     launchHelicopter,
     update(t, dt) {
       animatedObjects.forEach((fn) => fn(t, dt));
