@@ -1,0 +1,152 @@
+import './styles/main.css';
+import { gameState } from './game/state.js';
+import { TownEngine } from './game/engine.js';
+import { TownUI } from './ui/hud.js';
+import { CROPS } from './game/data.js';
+import { sound } from './game/audio.js';
+
+const container = document.getElementById('canvas-container');
+
+let ui = null;
+
+const engine = new TownEngine(container, gameState, {
+  onTransition(text, midFn) {
+    ui?.showTransition(text, midFn);
+  },
+  onLocationChange(locId) {
+    ui?.updateLocation(locId);
+  },
+  onPromptUpdate(promptData) {
+    ui?.updatePrompt(promptData);
+  },
+  onPlotInteract(plotIndex, x, z) {
+    const s = gameState.state;
+    const plot = s.farmPlots[plotIndex];
+    if (!plot) return;
+
+    // 1. Unlock locked plot
+    if (!plot.unlocked) {
+      if (s.coins < plot.unlockCost) {
+        ui.showToast(`金币不足！开垦这块土地需要 🪙 ${plot.unlockCost} 金币`);
+        return;
+      }
+      s.coins -= plot.unlockCost;
+      plot.unlocked = true;
+      s.stats.plotsUnlocked += 1;
+      s.prosperity += 6;
+      gameState.addXp(30);
+      engine.spawnParticles(x, 0.5, z, 0xffd166, 16);
+      engine.syncWorld();
+      sound.playLevelUp();
+      ui.showToast('🎉 新农田开垦成功！小镇繁荣度 +6', 'gold');
+      return;
+    }
+
+    // 2. Plant seed on empty plot
+    if (!plot.cropId) {
+      const seedId = s.selectedSeed;
+      const crop = CROPS[seedId];
+      if ((s.seeds[seedId] || 0) <= 0) {
+        ui.showToast(`${crop.emoji} ${crop.name}种子用完了，去【暖暖杂货铺】进货吧！`);
+        return;
+      }
+      if (!gameState.consumeStamina(4)) {
+        ui.showToast('体力不足啦！喝瓶元气果汁或回小屋睡觉恢复体力 ⚡');
+        return;
+      }
+      s.seeds[seedId] -= 1;
+      plot.cropId = seedId;
+      plot.progress = 0;
+      plot.watered = false;
+      plot.ready = false;
+      s.stats.planted += 1;
+      gameState.addXp(6);
+      engine.spawnParticles(x, 0.4, z, 0x74c69d, 10);
+      engine.syncWorld();
+      sound.playPlant();
+      ui.showToast(`种下了 ${crop.emoji} ${crop.name}！记得浇水加速生长哦 🌱`, 'success');
+      return;
+    }
+
+    // 3. Harvest ready crop
+    if (plot.ready) {
+      const crop = CROPS[plot.cropId];
+      s.harvest[crop.id] = (s.harvest[crop.id] || 0) + 1;
+      s.stats.harvested += 1;
+      // Level 3 farm gives direct bonus coins on harvest!
+      let bonusMsg = '';
+      if ((s.buildingLevels.farm || 1) >= 3) {
+        const bonus = Math.round(crop.sellPrice * 0.15);
+        s.coins += bonus;
+        bonusMsg = `（满级农场补贴 +🪙${bonus}）`;
+      }
+      plot.cropId = null;
+      plot.progress = 0;
+      plot.watered = false;
+      plot.ready = false;
+      gameState.addXp(crop.xp);
+      engine.spawnParticles(x, 0.8, z, crop.color, 18);
+      engine.syncWorld();
+      sound.playHarvest();
+      ui.showToast(`丰收！获得 ${crop.emoji} ${crop.name} ×1 ⭐+${crop.xp}${bonusMsg}`, 'gold');
+      return;
+    }
+
+    // 4. Water growing crop
+    if (!plot.watered) {
+      if (!gameState.consumeStamina(3)) {
+        ui.showToast('体力不足啦！喝瓶元气果汁或回小屋睡觉 ⚡');
+        return;
+      }
+      plot.watered = true;
+      plot.progress = Math.min(0.95, plot.progress + 0.18);
+      s.stats.watered += 1;
+      gameState.addXp(5);
+      engine.spawnParticles(x, 0.6, z, 0x4cc9f0, 14);
+      engine.syncWorld();
+      sound.playWater();
+      ui.showToast('浇水成功！作物正在加速长大 💧', 'success');
+      return;
+    }
+
+    // 5. Optional: apply fertilizer if available
+    if ((s.consumables.fertilizer || 0) > 0) {
+      s.consumables.fertilizer -= 1;
+      plot.progress = 1;
+      plot.ready = true;
+      engine.spawnParticles(x, 0.8, z, 0xffd166, 20);
+      engine.syncWorld();
+      sound.playLevelUp();
+      ui.showToast('✨ 使用了神奇加速肥，作物瞬间成熟啦！', 'gold');
+    } else {
+      const crop = CROPS[plot.cropId];
+      ui.showToast(`${crop.emoji} ${crop.name} 已经浇过水啦，再稍等一会儿就能收获！`);
+    }
+  },
+  onInteriorAction(action) {
+    if (action === 'shop_market') ui.openShopModal('buy');
+    else if (action === 'shop_supplies') ui.openShopModal('supplies');
+    else if (action === 'gym_treadmill') ui.openGymModal('treadmill');
+    else if (action === 'gym_dumbbells') ui.openGymModal('dumbbells');
+    else if (action === 'gym_yoga') ui.openGymModal('yoga');
+    else if (action === 'wardrobe') ui.openWardrobeModal();
+    else if (action === 'bake') ui.openBakeModal();
+    else if (action === 'sleep') ui.openSleepModal();
+    else if (action === 'townhall_manage') ui.openTownHallModal('upgrades');
+    else if (action === 'townhall_decor') ui.openTownHallModal('decor');
+  },
+});
+
+// Start paused while welcome screen is visible
+engine.setPaused(true);
+
+ui = new TownUI(gameState, engine);
+engine.start();
+
+gameState.subscribe((state, event, payload) => {
+  ui.renderHUD();
+  if (event === 'levelUp') {
+    sound.playLevelUp();
+    ui.showToast(`🎊 恭喜棠棠升至 Lv.${payload.level}！最大体力 +10，解锁更多作物！`, 'gold');
+  }
+});

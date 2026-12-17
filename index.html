@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>棠棠的小镇 · 3D 虚拟田园经营游戏</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌻</text></svg>"
+    />
+    <meta
+      name="description"
+      content="在《棠棠的小镇》中扮演可爱的棠棠，漫步3D阳光小镇，种植收获、逛杂货铺买卖、去健身房锻炼、烘焙甜品、装扮小屋并经营繁荣小镇。"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <div id="canvas-container" aria-label="棠棠的小镇 3D 游戏画面"></div>
+
+      <!-- Scene transition overlay -->
+      <div id="scene-transition" class="scene-transition" aria-hidden="true">
+        <div class="transition-badge" id="transition-text">正在进入...</div>
+      </div>
+
+      <!-- Floating feedback popups -->
+      <div id="floating-toasts" class="floating-toasts" aria-live="polite"></div>
+
+      <!-- Welcome Title Overlay -->
+      <div id="welcome-overlay" class="welcome-overlay">
+        <div class="welcome-card">
+          <div class="welcome-emblem">🌻</div>
+          <h1 class="welcome-title">棠棠的小镇</h1>
+          <p class="welcome-subtitle">3D 虚拟田园经营 · 种植 · 买卖 · 健身 · 装扮</p>
+          <div class="welcome-features">
+            <div class="welcome-feat"><span>🍓</span> 开心农场种植与浇水</div>
+            <div class="welcome-feat"><span>🏪</span> 走进杂货铺自由买卖</div>
+            <div class="welcome-feat"><span>🏋️</span> 活力健身房锻炼升级</div>
+            <div class="welcome-feat"><span>🏡</span> 小屋烘焙换装与城镇建设</div>
+          </div>
+          <div class="welcome-actions">
+            <button id="btn-start-game" class="btn-primary btn-large">开始小镇生活</button>
+          </div>
+          <p class="welcome-controls-hint">
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或 <strong>点击地面</strong> 移动 ·
+            <kbd>E</kbd> 交互/进门 · <strong>右键拖拽</strong> 旋转视角
+          </p>
+        </div>
+      </div>
+
+      <!-- Main Game HUD -->
+      <header id="hud-top" class="hud-top hidden">
+        <div class="hud-profile-card">
+          <div class="avatar-ring" id="hud-avatar-btn" title="查看棠棠属性">
+            <span class="avatar-emoji">👧</span>
+            <span class="level-pill" id="hud-level">Lv.1</span>
+          </div>
+          <div class="profile-stats">
+            <div class="profile-row">
+              <span class="player-name">棠棠</span>
+              <span class="day-badge" id="hud-day">第 1 天 · 晴朗</span>
+            </div>
+            <div class="bars-row">
+              <div class="stat-bar-wrap" title="体力值（耕作、健身消耗，睡觉或喝果汁恢复）">
+                <span class="bar-icon">⚡</span>
+                <div class="bar-track">
+                  <div class="bar-fill stamina-fill" id="hud-stamina-bar" style="width: 100%"></div>
+                </div>
+                <span class="bar-val" id="hud-stamina-text">100/100</span>
+              </div>
+              <div class="stat-bar-wrap" title="经验值">
+                <span class="bar-icon">⭐</span>
+                <div class="bar-track">
+                  <div class="bar-fill xp-fill" id="hud-xp-bar" style="width: 0%"></div>
+                </div>
+                <span class="bar-val" id="hud-xp-text">0/100</span>
+              </div>
+            </div>
+          </div>
+          <div class="currency-group">
+            <div class="currency-pill gold-pill" title="小镇金币">
+              <span>🪙</span>
+              <strong id="hud-coins">180</strong>
+            </div>
+            <div class="currency-pill prosperity-pill" title="小镇繁荣度">
+              <span>🌸</span>
+              <strong id="hud-prosperity">10</strong>
+            </div>
+            <div class="currency-pill fitness-pill" title="棠棠体能等级">
+              <span>💪</span>
+              <strong id="hud-fitness">Lv.1</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right-controls">
+          <div class="location-pill" id="hud-location">
+            <span class="loc-dot"></span>
+            <span id="hud-location-text">阳光广场 · 户外</span>
+          </div>
+          <div class="icon-btn-group">
+            <button id="btn-exit-room" class="hud-action-pill hidden" title="走出当前房间">
+              🚪 走出房间
+            </button>
+            <button id="btn-quick-map" class="icon-btn" title="小镇导航地图">🗺️</button>
+            <button id="btn-toggle-audio" class="icon-btn" title="开关音效">🔊</button>
+            <button id="btn-open-help" class="icon-btn" title="操作指南">❓</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Active Quest Panel -->
+      <aside id="quest-panel" class="quest-panel hidden" aria-label="小镇任务">
+        <div class="quest-panel-header">
+          <span>📋 小镇任务</span>
+          <button id="btn-toggle-quests" class="mini-toggle" title="折叠任务栏">−</button>
+        </div>
+        <div id="quest-list" class="quest-list"></div>
+      </aside>
+
+      <!-- Contextual Interaction Prompt -->
+      <div id="interact-prompt" class="interact-prompt hidden" role="button" tabindex="0">
+        <kbd class="prompt-key">E</kbd>
+        <span id="interact-prompt-text">交互</span>
+      </div>
+
+      <!-- Bottom Hotbar & Action Dock -->
+      <nav id="hud-bottom" class="hud-bottom hidden" aria-label="快捷工具栏">
+        <div class="hotbar-seeds" id="hotbar-seeds"></div>
+        <div class="hotbar-divider"></div>
+        <div class="hotbar-actions">
+          <button id="btn-open-bag" class="dock-btn" title="打开背包 (B)">
+            <span class="dock-icon">🎒</span>
+            <span class="dock-label">背包</span>
+          </button>
+          <button id="btn-open-map-dock" class="dock-btn" title="快速前往建筑 (M)">
+            <span class="dock-icon">🏡</span>
+            <span class="dock-label">建筑</span>
+          </button>
+          <button id="btn-use-juice" class="dock-btn" title="喝元气果汁恢复体力">
+            <span class="dock-icon">🧃</span>
+            <span class="dock-label">果汁 <em id="hud-juice-count">1</em></span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Universal Modal Overlay -->
+      <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+        <div class="modal-window" id="modal-window">
+          <div class="modal-header">
+            <div class="modal-title-wrap">
+              <span class="modal-icon" id="modal-icon">🏪</span>
+              <div>
+                <h2 class="modal-title" id="modal-title">标题</h2>
+                <p class="modal-subtitle" id="modal-subtitle">副标题</p>
+              </div>
+            </div>
+            <button id="btn-close-modal" class="modal-close" aria-label="关闭窗口">✕</button>
+          </div>
+          <div class="modal-body" id="modal-body"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
