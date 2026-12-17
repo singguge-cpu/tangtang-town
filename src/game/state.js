@@ -1,17 +1,17 @@
 import { CROPS, QUESTS, BUILDING_UPGRADES } from './data.js';
 
-const SAVE_KEY = 'tangtang_town_save_v1';
+const SAVE_KEY = 'tangtang_town_save_v2';
 
 function createInitialPlots() {
   const plots = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 16; i++) {
     plots.push({
       id: i,
-      unlocked: i < 6,
-      unlockCost: 80 + (i - 6) * 45,
+      unlocked: i < 8,
+      unlockCost: 75 + Math.max(0, i - 8) * 40,
       cropId: null,
       plantedAt: 0,
-      progress: 0, // 0 to 1
+      progress: 0,
       watered: false,
       ready: false,
     });
@@ -27,25 +27,28 @@ function pickDailyHotCrop() {
 export function createDefaultState() {
   return {
     day: 1,
-    coins: 180,
+    timeOfDay: 8.5, // 8:30 AM -> advances gently up to 22:00 as you explore!
+    coins: 220,
     level: 1,
     xp: 0,
     xpToNext: 100,
-    stamina: 100,
-    maxStamina: 100,
+    stamina: 110,
+    maxStamina: 110,
     fitnessLevel: 1,
     fitnessXp: 0,
     fitnessXpToNext: 80,
-    prosperity: 10,
+    prosperity: 15,
     selectedSeed: 'strawberry',
     outfit: 'strawberry',
     ownedOutfits: ['strawberry'],
     dailyHotCrop: 'strawberry',
     dividendClaimedDay: 0,
+    booksRead: [], // ['book_farm', 'book_trade', 'book_fitness']
+    roomsVisited: [],
     seeds: {
       strawberry: 4,
       carrot: 2,
-      sunflower: 1,
+      sunflower: 2,
       blueberry: 0,
       pumpkin: 0,
       tulip: 0,
@@ -62,10 +65,19 @@ export function createDefaultState() {
       strawberry_cake: 0,
       blueberry_jam: 0,
       pumpkin_pie: 0,
+      sunflower_bouquet: 0,
+      tulip_giftbox: 0,
+    },
+    fish: {
+      carp: 0,
+      trout: 0,
+      koi: 0,
+      pearl_shell: 0,
     },
     consumables: {
       juice: 2,
       fertilizer: 1,
+      tonic: 0,
     },
     farmPlots: createInitialPlots(),
     buildingLevels: {
@@ -86,8 +98,13 @@ export function createDefaultState() {
       sold: 0,
       workouts: 0,
       baked: 0,
-      plotsUnlocked: 6,
+      plotsUnlocked: 8,
       decorationsBuilt: 0,
+      fishCaught: 0,
+      cafeVisits: 0,
+      booksRead: 0,
+      moviesWatched: 0,
+      roomsVisitedCount: 0,
     },
     claimedQuests: [],
   };
@@ -106,19 +123,21 @@ class GameStateManager {
       if (!raw) return createDefaultState();
       const parsed = JSON.parse(raw);
       const base = createDefaultState();
-      // Merge safely so future updates don't break existing saves
       return {
         ...base,
         ...parsed,
         seeds: { ...base.seeds, ...(parsed.seeds || {}) },
         harvest: { ...base.harvest, ...(parsed.harvest || {}) },
         baked: { ...base.baked, ...(parsed.baked || {}) },
+        fish: { ...base.fish, ...(parsed.fish || {}) },
         consumables: { ...base.consumables, ...(parsed.consumables || {}) },
         buildingLevels: { ...base.buildingLevels, ...(parsed.buildingLevels || {}) },
         decorations: { ...base.decorations, ...(parsed.decorations || {}) },
         stats: { ...base.stats, ...(parsed.stats || {}) },
+        booksRead: Array.isArray(parsed.booksRead) ? parsed.booksRead : [],
+        roomsVisited: Array.isArray(parsed.roomsVisited) ? parsed.roomsVisited : [],
         farmPlots:
-          Array.isArray(parsed.farmPlots) && parsed.farmPlots.length === 12
+          Array.isArray(parsed.farmPlots) && parsed.farmPlots.length === 16
             ? parsed.farmPlots
             : base.farmPlots,
       };
@@ -154,22 +173,50 @@ class GameStateManager {
     this.save();
   }
 
+  recordRoomVisit(roomId) {
+    if (!this.state.roomsVisited.includes(roomId)) {
+      this.state.roomsVisited.push(roomId);
+      this.state.stats.roomsVisitedCount = this.state.roomsVisited.length;
+      this.state.prosperity += 2;
+      this.emit('change');
+      return true;
+    }
+    return false;
+  }
+
+  tickTime(dt) {
+    // 1 real second = ~2.4 in-game minutes so a full day (8:00 -> 21:30) takes ~5.5 minutes of leisurely strolling
+    this.state.timeOfDay += dt * 0.04;
+    if (this.state.timeOfDay > 21.8) {
+      this.state.timeOfDay = 21.8;
+    }
+  }
+
+  getFormattedTime() {
+    const h = Math.floor(this.state.timeOfDay);
+    const m = Math.floor((this.state.timeOfDay - h) * 60);
+    const period = h < 11 ? '清晨' : h < 14 ? '正午' : h < 17 ? '午后' : h < 19.5 ? '傍晚' : '夜晚';
+    return `${period} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+
   getWalkSpeed() {
-    return 6.8 + (this.state.fitnessLevel - 1) * 0.45;
+    const bookBonus = this.state.booksRead.includes('book_fitness') ? 0.9 : 0;
+    return 7.6 + (this.state.fitnessLevel - 1) * 0.5 + bookBonus;
   }
 
   getFarmSpeedMultiplier() {
     const lvl = this.state.buildingLevels.farm || 1;
-    if (lvl === 3) return 1.55;
-    if (lvl === 2) return 1.25;
-    return 1.0;
+    let mult = lvl === 3 ? 1.55 : lvl === 2 ? 1.25 : 1.0;
+    if (this.state.booksRead.includes('book_farm')) mult += 0.2;
+    return mult;
   }
 
-  getShopSellMultiplier(itemId) {
-    let mult = 1.0;
+  getShopSellMultiplier(itemId, extraBonus = 0) {
+    let mult = 1.0 + extraBonus;
     const lvl = this.state.buildingLevels.shop || 1;
     if (lvl === 2) mult += 0.15;
     if (lvl === 3) mult += 0.35;
+    if (this.state.booksRead.includes('book_trade')) mult += 0.15;
     if (itemId === this.state.dailyHotCrop) mult += 0.3;
     return mult;
   }
@@ -223,15 +270,13 @@ class GameStateManager {
 
   sleepNextDay() {
     this.state.day += 1;
+    this.state.timeOfDay = 8.0;
     this.state.stamina = this.state.maxStamina;
     this.state.dailyHotCrop = pickDailyHotCrop();
-    // Grow all planted crops significantly overnight!
     for (const plot of this.state.farmPlots) {
       if (plot.cropId && !plot.ready) {
         plot.progress = Math.min(1, plot.progress + 0.65);
-        if (plot.progress >= 1) {
-          plot.ready = true;
-        }
+        if (plot.progress >= 1) plot.ready = true;
       }
     }
     this.save(true);
@@ -282,7 +327,7 @@ class GameStateManager {
 
   getDailyDividend() {
     const shopBonus = this.state.buildingLevels.shop >= 3 ? 2 : 1;
-    return Math.max(25, Math.round(this.state.prosperity * 2.2 * shopBonus));
+    return Math.max(30, Math.round(this.state.prosperity * 2.4 * shopBonus));
   }
 
   claimDailyDividend() {

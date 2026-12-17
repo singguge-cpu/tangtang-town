@@ -7,6 +7,10 @@ import {
   TOWN_DECORATIONS,
   BUILDING_UPGRADES,
   BUILDINGS,
+  FISH_TYPES,
+  CAFE_MENU,
+  LIBRARY_BOOKS,
+  CINEMA_MOVIES,
 } from '../game/data.js';
 import { sound } from '../game/audio.js';
 
@@ -15,7 +19,7 @@ export class TownUI {
     this.gs = gameState;
     this.engine = engine;
     this.currentModal = null;
-    this.gymLoopId = null;
+    this.miniGameLoopId = null;
 
     this.els = {
       welcomeOverlay: document.getElementById('welcome-overlay'),
@@ -60,6 +64,11 @@ export class TownUI {
     this.currentPromptItem = null;
     this.bindEvents();
     this.renderHUD();
+    setInterval(() => {
+      if (this.els.hudDay) {
+        this.els.hudDay.textContent = `第 ${this.gs.state.day} 天 · ${this.gs.getFormattedTime()}`;
+      }
+    }, 1000);
   }
 
   bindEvents() {
@@ -70,7 +79,7 @@ export class TownUI {
       this.els.hudBottom.classList.remove('hidden');
       this.els.questPanel.classList.remove('hidden');
       this.engine.setPaused(false);
-      this.showToast('欢迎来到棠棠的小镇！去左下方农场试试种下第一颗草莓吧 🍓', 'success');
+      this.showToast('欢迎来到全新的大版图《棠棠的小镇》！12 个特色房间等你探索 🌻', 'success');
     });
 
     this.els.interactPrompt.addEventListener('click', () => {
@@ -102,12 +111,19 @@ export class TownUI {
 
     this.els.btnUseJuice.addEventListener('click', () => {
       const s = this.gs.state;
+      if ((s.consumables.tonic || 0) > 0 && s.stamina <= s.maxStamina - 60) {
+        s.consumables.tonic -= 1;
+        this.gs.restoreStamina(CONSUMABLES.tonic.staminaRestore);
+        sound.playWater();
+        this.showToast(`喝了超级能量饮，体力 +${CONSUMABLES.tonic.staminaRestore} ⚡`, 'success');
+        return;
+      }
       if ((s.consumables.juice || 0) <= 0) {
-        this.showToast('背包里没有元气果汁了，去暖暖杂货铺买几瓶吧 🧃');
+        this.showToast('背包里没有元气果汁了，去暖暖杂货铺或猫猫咖啡馆补充吧 🧃');
         return;
       }
       if (s.stamina >= s.maxStamina) {
-        this.showToast('棠棠现在体力满满，不需要喝果汁哦 ⚡');
+        this.showToast('棠棠现在体力满满，继续逛小镇吧 ⚡');
         return;
       }
       s.consumables.juice -= 1;
@@ -154,17 +170,20 @@ export class TownUI {
       el.style.opacity = '0';
       el.style.transition = 'opacity 0.25s ease';
       setTimeout(() => el.remove(), 260);
-    }, 2600);
+    }, 2900);
   }
 
-  updateLocation(locId) {
+  updateLocation(locId, firstVisit = false) {
     if (locId === 'outdoor') {
-      this.els.hudLocationText.textContent = '阳光广场 · 户外小镇';
+      this.els.hudLocationText.textContent = '阳光广场 · 户外大地图';
       this.els.btnExitRoom.classList.add('hidden');
     } else {
       const b = BUILDINGS[locId];
       this.els.hudLocationText.textContent = `${b.emoji} ${b.name} · 室内`;
       this.els.btnExitRoom.classList.remove('hidden');
+      if (firstVisit) {
+        this.showToast(`✨ 首次探索【${b.name}】！小镇繁荣度 +2（已探索 ${this.gs.state.roomsVisited.length}/12）`, 'gold');
+      }
     }
   }
 
@@ -182,7 +201,7 @@ export class TownUI {
   renderHUD() {
     const s = this.gs.state;
     this.els.hudLevel.textContent = `Lv.${s.level}`;
-    this.els.hudDay.textContent = `第 ${s.day} 天 · 晴朗`;
+    this.els.hudDay.textContent = `第 ${s.day} 天 · ${this.gs.getFormattedTime()}`;
     this.els.hudStaminaText.textContent = `${Math.round(s.stamina)}/${s.maxStamina}`;
     this.els.hudStaminaBar.style.width = `${Math.min(100, (s.stamina / s.maxStamina) * 100)}%`;
     this.els.hudXpText.textContent = `${s.xp}/${s.xpToNext}`;
@@ -190,9 +209,8 @@ export class TownUI {
     this.els.hudCoins.textContent = s.coins;
     this.els.hudProsperity.textContent = s.prosperity;
     this.els.hudFitness.textContent = `Lv.${s.fitnessLevel}`;
-    this.els.hudJuiceCount.textContent = s.consumables.juice || 0;
+    this.els.hudJuiceCount.textContent = (s.consumables.juice || 0) + (s.consumables.tonic || 0);
 
-    // Hotbar seeds
     this.els.hotbarSeeds.innerHTML = '';
     Object.values(CROPS).forEach((crop) => {
       const count = s.seeds[crop.id] || 0;
@@ -212,11 +230,10 @@ export class TownUI {
       this.els.hotbarSeeds.appendChild(btn);
     });
 
-    // Quests
     const activeQuests = this.gs.getActiveQuests();
     this.els.questList.innerHTML = '';
     if (activeQuests.length === 0) {
-      this.els.questList.innerHTML = `<div class="quest-item"><div class="quest-title-row">🎉 全部小镇主线已完成！</div><p class="quest-desc">继续经营扩大你的梦想小镇吧！</p></div>`;
+      this.els.questList.innerHTML = `<div class="quest-item"><div class="quest-title-row">🎉 全部小镇主线已完成！</div><p class="quest-desc">继续享受你的 12 房间梦想小镇吧！</p></div>`;
     } else {
       activeQuests.forEach((q) => {
         const prog = this.gs.getQuestProgress(q);
@@ -249,7 +266,7 @@ export class TownUI {
   }
 
   openModal(icon, title, subtitle, renderFn, modalId = 'generic') {
-    this.stopGymLoop();
+    this.stopMiniGameLoop();
     this.currentModal = modalId;
     this.engine.setPaused(true);
     this.els.interactPrompt.classList.add('hidden');
@@ -262,17 +279,17 @@ export class TownUI {
   }
 
   closeModal() {
-    this.stopGymLoop();
+    this.stopMiniGameLoop();
     this.currentModal = null;
     this.els.modalBackdrop.classList.add('hidden');
     this.engine.setPaused(false);
     this.renderHUD();
   }
 
-  stopGymLoop() {
-    if (this.gymLoopId) {
-      cancelAnimationFrame(this.gymLoopId);
-      this.gymLoopId = null;
+  stopMiniGameLoop() {
+    if (this.miniGameLoopId) {
+      cancelAnimationFrame(this.miniGameLoopId);
+      this.miniGameLoopId = null;
     }
   }
 
@@ -284,12 +301,12 @@ export class TownUI {
       const hotCrop = CROPS[s.dailyHotCrop];
       body.innerHTML = `
         <div class="hot-banner">
-          <span>🔥 今日热卖农产品：<strong>${hotCrop.emoji} ${hotCrop.name}</strong>（收购价 +30%）</span>
+          <span>🔥 今日热卖：<strong>${hotCrop.emoji} ${hotCrop.name}</strong>（收购价 +30%）</span>
           <span>当前金币：🪙 <strong>${s.coins}</strong></span>
         </div>
         <div class="tab-bar">
           <button class="tab-btn ${tab === 'buy' ? 'active' : ''}" data-tab="buy">🌱 买种子</button>
-          <button class="tab-btn ${tab === 'sell' ? 'active' : ''}" data-tab="sell">💰 卖农产品与甜点</button>
+          <button class="tab-btn ${tab === 'sell' ? 'active' : ''}" data-tab="sell">💰 卖农产/甜点/渔获</button>
           <button class="tab-btn ${tab === 'supplies' ? 'active' : ''}" data-tab="supplies">🧃 买体力与化肥</button>
         </div>
         <div id="shop-content"></div>
@@ -327,11 +344,7 @@ export class TownUI {
                 <button class="btn-mint" data-buy="1" ${locked || s.coins < c.seedCost ? 'disabled' : ''}>
                   ${locked ? `Lv.${c.unlockLevel}解锁` : '买 1 颗'}
                 </button>
-                ${
-                  !locked
-                    ? `<button class="btn-secondary" data-buy="5" ${s.coins < c.seedCost * 5 ? 'disabled' : ''}>买 5 颗</button>`
-                    : ''
-                }
+                ${!locked ? `<button class="btn-secondary" data-buy="5" ${s.coins < c.seedCost * 5 ? 'disabled' : ''}>买 5 颗</button>` : ''}
               </div>
             </div>
           `;
@@ -368,9 +381,16 @@ export class TownUI {
             sellables.push({ kind: 'baked', id: r.id, name: r.name, emoji: r.emoji, count, unitPrice, isHot: false });
           }
         });
+        FISH_TYPES.forEach((f) => {
+          const count = s.fish[f.id] || 0;
+          if (count > 0) {
+            const unitPrice = Math.round(f.sellPrice * this.gs.getShopSellMultiplier(f.id));
+            sellables.push({ kind: 'fish', id: f.id, name: f.name, emoji: f.emoji, count, unitPrice, isHot: false });
+          }
+        });
 
         if (sellables.length === 0) {
-          content.innerHTML = `<p style="text-align:center;padding:28px 0;color:var(--text-muted);font-weight:700;">目前背包里没有可出售的农产品或甜点，先去开心农场收获或去小屋烘焙吧！🍓</p>`;
+          content.innerHTML = `<p style="text-align:center;padding:28px 0;color:var(--text-muted);font-weight:700;">目前背包里没有可出售的商品，去农场收获、烘焙甜点或去湖畔钓鱼吧！🍓</p>`;
           return;
         }
 
@@ -382,7 +402,8 @@ export class TownUI {
           let soldCount = 0;
           sellables.forEach((it) => {
             if (it.kind === 'harvest') s.harvest[it.id] = 0;
-            else s.baked[it.id] = 0;
+            else if (it.kind === 'baked') s.baked[it.id] = 0;
+            else s.fish[it.id] = 0;
             soldCount += it.count;
           });
           s.coins += totalAll;
@@ -416,7 +437,8 @@ export class TownUI {
           card.querySelector('button').addEventListener('click', () => {
             const earn = it.unitPrice * it.count;
             if (it.kind === 'harvest') s.harvest[it.id] = 0;
-            else s.baked[it.id] = 0;
+            else if (it.kind === 'baked') s.baked[it.id] = 0;
+            else s.fish[it.id] = 0;
             s.coins += earn;
             s.stats.sold += it.count;
             this.gs.addXp(it.count * 10);
@@ -430,7 +452,8 @@ export class TownUI {
       } else {
         const grid = document.createElement('div');
         grid.className = 'card-grid';
-        Object.values(CONSUMABLES).forEach((item) => {
+        ['juice', 'fertilizer'].forEach((id) => {
+          const item = CONSUMABLES[id];
           const owned = s.consumables[item.id] || 0;
           const card = document.createElement('div');
           card.className = 'item-card';
@@ -462,8 +485,457 @@ export class TownUI {
         content.appendChild(grid);
       }
     };
-
     this.openModal('🏪', '暖暖杂货铺', '阿花阿姨热情地招呼着棠棠：买种子、卖收成都在这里！', render, 'shop');
+  }
+
+  // === BAKERY MODAL (NEW) ===
+  openBakeryModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const bakedList = ['strawberry_cake', 'blueberry_jam', 'pumpkin_pie'];
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>🍰 烘焙坊专卖特权：在这里出售甜点可享 <strong>+25% 额外高价</strong>！</span>
+          <span>金币：🪙 <strong>${s.coins}</strong></span>
+        </div>
+        <div class="card-grid" id="bakery-grid"></div>
+      `;
+      const grid = body.querySelector('#bakery-grid');
+      bakedList.forEach((id) => {
+        const r = RECIPES[id];
+        const count = s.baked[id] || 0;
+        const sellUnit = Math.round(r.sellPrice * this.gs.getShopSellMultiplier(id, 0.25));
+        let canMake = s.stamina >= r.staminaCost;
+        const ingText = Object.entries(r.ingredients)
+          .map(([cid, need]) => {
+            const have = s.harvest[cid] || 0;
+            if (have < need) canMake = false;
+            return `${CROPS[cid].emoji}${have}/${need}`;
+          })
+          .join(' + ');
+
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${r.emoji}</div>
+            <div class="item-info">
+              <h3>${r.name} (已有 ${count})</h3>
+              <p>原料：${ingText} · 体力 -${r.staminaCost}</p>
+              <div class="item-meta">烘焙坊收购价：🪙 ${sellUnit} / 份</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <button class="btn-secondary" data-bake ${canMake ? '' : 'disabled'}>现场烘焙</button>
+            <button class="btn-primary" data-sell ${count > 0 ? '' : 'disabled'}>卖出全部 (${count * sellUnit})</button>
+          </div>
+        `;
+        card.querySelector('[data-bake]').addEventListener('click', () => {
+          if (!this.gs.consumeStamina(r.staminaCost)) return;
+          Object.entries(r.ingredients).forEach(([cid, need]) => {
+            s.harvest[cid] -= need;
+          });
+          s.baked[id] = (s.baked[id] || 0) + 1;
+          s.stats.baked += 1;
+          this.gs.addXp(r.xp);
+          sound.playHarvest();
+          this.showToast(`在烘焙坊烤出了香喷喷的 ${r.emoji} ${r.name}！`, 'success');
+          render(body);
+        });
+        card.querySelector('[data-sell]').addEventListener('click', () => {
+          if (count <= 0) return;
+          const earn = count * sellUnit;
+          s.baked[id] = 0;
+          s.coins += earn;
+          s.stats.sold += count;
+          this.gs.addXp(count * 14);
+          sound.playCoin();
+          this.showToast(`在甜蜜烘焙坊高价卖出 ${count} 份 ${r.name}，赚得 🪙 ${earn}！`, 'gold');
+          render(body);
+        });
+        grid.appendChild(card);
+      });
+    };
+    this.openModal('🍰', '甜蜜烘焙坊', '可可姐姐的甜品屋：高价收购手工甜点，也可以借用大烤炉！', render, 'bakery');
+  }
+
+  // === CAT CAFE MODAL (NEW) ===
+  openCafeModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>☕ 欢迎来到湖畔猫猫咖啡馆！既能喝咖啡回体力，也能兼职当咖啡师赚钱！</span>
+          <button class="btn-primary" id="btn-barista-shift">💼 咖啡师兼职（体力-12 → 🪙+58）</button>
+        </div>
+        <div class="card-grid" id="cafe-grid"></div>
+      `;
+
+      body.querySelector('#btn-barista-shift').addEventListener('click', () => {
+        if (!this.gs.consumeStamina(12)) {
+          this.showToast('体力不足啦，先喝杯猫爪拿铁吧 ☕');
+          return;
+        }
+        s.coins += 58;
+        s.stats.cafeVisits += 1;
+        this.gs.addXp(26);
+        sound.playCoin();
+        this.showToast('兼职咖啡师大获好评！赚取 🪙 58 金币 + ⭐26 经验！', 'gold');
+        render(body);
+      });
+
+      const grid = body.querySelector('#cafe-grid');
+      CAFE_MENU.forEach((m) => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${m.emoji}</div>
+            <div class="item-info">
+              <h3>${m.name}</h3>
+              <p>${m.desc}</p>
+              <div class="item-meta">恢复 ⚡+${m.stamina} · 经验 ⭐+${m.xp}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">🪙 ${m.cost}</span>
+            <button class="btn-mint" ${s.coins < m.cost ? 'disabled' : ''}>立刻品尝</button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (s.coins < m.cost) return;
+          s.coins -= m.cost;
+          s.stats.cafeVisits += 1;
+          this.gs.restoreStamina(m.stamina);
+          this.gs.addXp(m.xp);
+          sound.playHarvest();
+          this.showToast(`品尝了 ${m.emoji} ${m.name}，体力满满！`, 'success');
+          render(body);
+        });
+        grid.appendChild(card);
+      });
+    };
+    this.openModal('☕', '湖畔猫猫咖啡馆', '一边撸着软绵绵的小猫，一边享受午后咖啡时光', render, 'cafe');
+  }
+
+  // === FLORIST MODAL (NEW) ===
+  openFloristModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const flowerRecipes = ['sunflower_bouquet', 'tulip_giftbox'];
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+
+      flowerRecipes.forEach((id) => {
+        const r = RECIPES[id];
+        const count = s.baked[id] || 0;
+        const sellUnit = Math.round(r.sellPrice * this.gs.getShopSellMultiplier(id));
+        let canMake = s.stamina >= r.staminaCost;
+        const ingText = Object.entries(r.ingredients)
+          .map(([cid, need]) => {
+            const have = s.harvest[cid] || 0;
+            if (have < need) canMake = false;
+            return `${CROPS[cid].emoji}${CROPS[cid].name} ${have}/${need}`;
+          })
+          .join(' + ');
+
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${r.emoji}</div>
+            <div class="item-info">
+              <h3>${r.name} (已有 ${count})</h3>
+              <p>${r.desc}</p>
+              <div class="item-meta">花材：${ingText} · 售价 🪙 ${sellUnit}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <button class="btn-mint" data-craft ${canMake ? '' : 'disabled'}>包装花束</button>
+            <button class="btn-primary" data-sell ${count > 0 ? '' : 'disabled'}>出售全部</button>
+          </div>
+        `;
+        card.querySelector('[data-craft]').addEventListener('click', () => {
+          if (!this.gs.consumeStamina(r.staminaCost)) return;
+          Object.entries(r.ingredients).forEach(([cid, need]) => {
+            s.harvest[cid] -= need;
+          });
+          s.baked[id] = (s.baked[id] || 0) + 1;
+          s.stats.baked += 1;
+          s.prosperity += 3;
+          this.gs.addXp(r.xp);
+          sound.playHarvest();
+          this.showToast(`包装好了精美的 ${r.emoji} ${r.name}！小镇繁荣度 +3 🌸`, 'gold');
+          render(body);
+        });
+        card.querySelector('[data-sell]').addEventListener('click', () => {
+          if (count <= 0) return;
+          const earn = count * sellUnit;
+          s.baked[id] = 0;
+          s.coins += earn;
+          s.stats.sold += count;
+          sound.playCoin();
+          this.showToast(`花束大卖！收入 🪙 ${earn} 金币！`, 'gold');
+          render(body);
+        });
+        grid.appendChild(card);
+      });
+      body.innerHTML = '';
+      body.appendChild(grid);
+    };
+    this.openModal('💐', '馥郁花店', '花花姐姐帮你把农场种出的鲜花变成高价定制花束！', render, 'florist');
+  }
+
+  // === LIBRARY MODAL (NEW) ===
+  openLibraryModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      LIBRARY_BOOKS.forEach((b) => {
+        const learned = s.booksRead.includes(b.id);
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${b.emoji}</div>
+            <div class="item-info">
+              <h3>${b.name}</h3>
+              <p>${b.desc}</p>
+              <div class="item-meta">${learned ? '✅ 已研读生效（永久加成）' : `研读需消耗 ⚡${b.stamina} 体力`}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">${learned ? '已掌握' : `🪙 ${b.cost}`}</span>
+            <button class="${learned ? 'btn-secondary' : 'btn-mint'}" ${learned || s.coins < b.cost ? 'disabled' : ''}>
+              ${learned ? '已读完' : '借阅并研读'}
+            </button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (learned || s.coins < b.cost) return;
+          if (!this.gs.consumeStamina(b.stamina)) {
+            this.showToast('有点犯困啦，补充点体力再来读书吧 ⚡');
+            return;
+          }
+          s.coins -= b.cost;
+          s.booksRead.push(b.id);
+          s.stats.booksRead = s.booksRead.length;
+          if (b.id === 'book_fitness') {
+            s.maxStamina += 25;
+            s.stamina = Math.min(s.maxStamina, s.stamina + 25);
+          }
+          s.prosperity += 10;
+          this.gs.addXp(65);
+          sound.playLevelUp();
+          this.showToast(`研读完成 ${b.name}！获得永久能力加成！📚`, 'gold');
+          render(body);
+        });
+        grid.appendChild(card);
+      });
+      body.innerHTML = '';
+      body.appendChild(grid);
+    };
+    this.openModal('📚', '静谧小镇图书馆', '研读小镇典藏秘籍，永久强化种植、经营与体能属性！', render, 'library');
+  }
+
+  // === CLINIC MODAL (NEW) ===
+  openClinicModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const tonic = CONSUMABLES.tonic;
+      body.innerHTML = `
+        <div class="card-grid">
+          <div class="item-card">
+            <div class="item-card-top">
+              <div class="item-emoji-box">💆‍♀️</div>
+              <div class="item-info">
+                <h3>元气舒缓理疗</h3>
+                <p>白衣姐姐提供温和放松理疗，立刻将棠棠的体力恢复至 100% 满格！</p>
+                <div class="item-meta">当前体力：${Math.round(s.stamina)}/${s.maxStamina}</div>
+              </div>
+            </div>
+            <div class="item-card-footer">
+              <span class="price-tag">🪙 30</span>
+              <button class="btn-mint" id="btn-clinic-heal" ${s.coins < 30 || s.stamina >= s.maxStamina ? 'disabled' : ''}>
+                ${s.stamina >= s.maxStamina ? '体力已满' : '立即回满体力'}
+              </button>
+            </div>
+          </div>
+          <div class="item-card">
+            <div class="item-card-top">
+              <div class="item-emoji-box">${tonic.emoji}</div>
+              <div class="item-info">
+                <h3>${tonic.name}</h3>
+                <p>${tonic.desc}</p>
+                <div class="item-meta">背包已有：${s.consumables.tonic || 0} 瓶</div>
+              </div>
+            </div>
+            <div class="item-card-footer">
+              <span class="price-tag">🪙 ${tonic.cost}</span>
+              <button class="btn-primary" id="btn-buy-tonic" ${s.coins < tonic.cost ? 'disabled' : ''}>购买 1 瓶</button>
+            </div>
+          </div>
+        </div>
+      `;
+      body.querySelector('#btn-clinic-heal').addEventListener('click', () => {
+        if (s.coins < 30) return;
+        s.coins -= 30;
+        this.gs.restoreStamina(s.maxStamina);
+        sound.playHarvest();
+        this.showToast('做完活力理疗，棠棠瞬间元气满满！⚡', 'success');
+        render(body);
+      });
+      body.querySelector('#btn-buy-tonic').addEventListener('click', () => {
+        if (s.coins < tonic.cost) return;
+        s.coins -= tonic.cost;
+        s.consumables.tonic = (s.consumables.tonic || 0) + 1;
+        sound.playCoin();
+        this.gs.emit('change');
+        this.showToast('购买了超级能量饮 🧪！', 'success');
+        render(body);
+      });
+    };
+    this.openModal('🏥', '仁心小诊所', '逛累了就来理疗休息，随时补充元气！', render, 'clinic');
+  }
+
+  // === CINEMA MODAL (NEW) ===
+  openCinemaModal() {
+    const render = (body) => {
+      const s = this.gs.state;
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      CINEMA_MOVIES.forEach((m) => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-emoji-box">${m.emoji}</div>
+            <div class="item-info">
+              <h3>${m.name}</h3>
+              <p>${m.desc}</p>
+              <div class="item-meta">观影收获：⭐+${m.xp} · 🌸繁荣度+${m.prosperity}</div>
+            </div>
+          </div>
+          <div class="item-card-footer">
+            <span class="price-tag">🎟️ 🪙 ${m.cost}</span>
+            <button class="btn-primary" ${s.coins < m.cost ? 'disabled' : ''}>购票观影</button>
+          </div>
+        `;
+        card.querySelector('button').addEventListener('click', () => {
+          if (s.coins < m.cost) return;
+          s.coins -= m.cost;
+          s.prosperity += m.prosperity;
+          s.stats.moviesWatched += 1;
+          this.gs.addXp(m.xp);
+          sound.playLevelUp();
+          this.showToast(`看完电影 ${m.name}，灵感爆棚！⭐+${m.xp} 🌸+${m.prosperity}`, 'gold');
+          render(body);
+        });
+        grid.appendChild(card);
+      });
+      body.innerHTML = '';
+      body.appendChild(grid);
+    };
+    this.openModal('🎬', '星光小影院', '捧着香甜爆米花看一场治愈电影，放松身心！', render, 'cinema');
+  }
+
+  // === AQUARIUM & FISHING MINI-GAME MODAL (NEW) ===
+  openAquariumModal() {
+    let pos = 15;
+    let dir = 1;
+    let fishing = false;
+
+    const render = (body) => {
+      const s = this.gs.state;
+      const fishTotalVal = FISH_TYPES.reduce(
+        (acc, f) => acc + (s.fish[f.id] || 0) * Math.round(f.sellPrice * this.gs.getShopSellMultiplier(f.id)),
+        0
+      );
+      const fishCount = FISH_TYPES.reduce((acc, f) => acc + (s.fish[f.id] || 0), 0);
+
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>🎣 当前渔获：<strong>${fishCount} 条</strong>（总价值 🪙 ${fishTotalVal}）</span>
+          <button class="btn-mint" id="btn-sell-fish" ${fishCount === 0 ? 'disabled' : ''}>一键卖出全部渔获</button>
+        </div>
+        <div class="gym-box">
+          <p style="font-size:0.9rem;color:var(--text-muted);font-weight:600;">
+            抛竿后等待浮漂滑入<strong>蓝色咬钩区</strong>时立刻提竿！每次消耗 8 体力，有机会钓起黄金锦鲤与月光珍珠贝！
+          </p>
+          <div class="rhythm-track" style="background:#d8f3ff;border-color:#90e0ef;">
+            <div class="rhythm-zone" style="background:linear-gradient(90deg,#48cae4,#0096c7,#48cae4);"></div>
+            <div class="rhythm-cursor" id="fish-cursor" style="left: 15%"></div>
+          </div>
+          <div class="gym-feedback" id="fish-feedback">点击下方抛竿开始湖畔垂钓！</div>
+          <button class="btn-primary btn-large" id="btn-fish-action">🎣 抛竿垂钓（消耗 8 体力）</button>
+        </div>
+      `;
+
+      body.querySelector('#btn-sell-fish').addEventListener('click', () => {
+        if (fishCount === 0) return;
+        FISH_TYPES.forEach((f) => {
+          s.fish[f.id] = 0;
+        });
+        s.coins += fishTotalVal;
+        s.stats.sold += fishCount;
+        sound.playCoin();
+        this.gs.emit('change');
+        this.showToast(`卖出 ${fishCount} 条湖畔渔获，收入 🪙 ${fishTotalVal} 金币！`, 'gold');
+        render(body);
+      });
+
+      const cursor = body.querySelector('#fish-cursor');
+      const feedback = body.querySelector('#fish-feedback');
+      const btn = body.querySelector('#btn-fish-action');
+
+      const loop = () => {
+        if (!fishing) return;
+        pos += dir * 1.65;
+        if (pos >= 94) {
+          pos = 94;
+          dir = -1;
+        } else if (pos <= 6) {
+          pos = 6;
+          dir = 1;
+        }
+        cursor.style.left = `${pos}%`;
+        this.miniGameLoopId = requestAnimationFrame(loop);
+      };
+
+      btn.addEventListener('click', () => {
+        if (!fishing) {
+          if (!this.gs.consumeStamina(8)) {
+            this.showToast('体力不足啦，喝杯果汁或去诊所休息一下 ⚡');
+            return;
+          }
+          fishing = true;
+          btn.textContent = '🐟 鱼咬钩了！立刻提竿！';
+          feedback.textContent = '瞄准蓝色区域点击提竿！';
+          sound.playWater();
+          this.miniGameLoopId = requestAnimationFrame(loop);
+          return;
+        }
+
+        fishing = false;
+        this.stopMiniGameLoop();
+        const inZone = pos >= 36 && pos <= 64;
+        // Pick fish (higher chance of rare fish when hitting sweet spot!)
+        let roll = Math.random() * 100;
+        if (inZone) roll += 28;
+        const caught =
+          roll > 92 ? FISH_TYPES[3] : roll > 72 ? FISH_TYPES[2] : roll > 42 ? FISH_TYPES[1] : FISH_TYPES[0];
+
+        s.fish[caught.id] = (s.fish[caught.id] || 0) + 1;
+        s.stats.fishCaught += 1;
+        this.gs.addXp(caught.xp);
+        sound.playHarvest();
+        this.showToast(`🎉 钓到了【${caught.rarity}】${caught.emoji} ${caught.name}！`, 'gold');
+        render(body);
+      });
+    };
+
+    this.openModal('🎣', '湖畔水族与渔具馆', '老海爷爷的私家钓点与观赏水族馆！', render, 'aquarium');
   }
 
   // === GYM RHYTHM WORKOUT MODAL ===
@@ -521,13 +993,13 @@ export class TownUI {
             dir = 1;
           }
           cursor.style.left = `${pos}%`;
-          this.gymLoopId = requestAnimationFrame(stepLoop);
+          this.miniGameLoopId = requestAnimationFrame(stepLoop);
         };
 
         btn.addEventListener('click', () => {
           if (!running) {
             if (!this.gs.consumeStamina(staminaCost)) {
-              this.showToast('体力不足啦！喝瓶元气果汁或回小屋睡觉恢复体力吧 ⚡');
+              this.showToast('体力不足啦！喝瓶元气果汁或去诊所理疗吧 ⚡');
               return;
             }
             running = true;
@@ -536,7 +1008,7 @@ export class TownUI {
             btn.textContent = `💥 节拍发力！(0/${totalReps})`;
             feedback.textContent = '瞄准绿色区域点击！';
             sound.playClick();
-            this.gymLoopId = requestAnimationFrame(stepLoop);
+            this.miniGameLoopId = requestAnimationFrame(stepLoop);
             return;
           }
 
@@ -554,7 +1026,7 @@ export class TownUI {
 
           if (reps >= totalReps) {
             running = false;
-            this.stopGymLoop();
+            this.stopMiniGameLoop();
             const scoreBonus = 1 + perfects * 0.14;
             const gainFit = Math.round(ex.fitnessXp * bonusMult * scoreBonus);
             const gainCoins = Math.round(ex.rewardCoins * bonusMult * scoreBonus);
@@ -582,7 +1054,7 @@ export class TownUI {
     );
   }
 
-  // === HOME WARDROBE MODAL ===
+  // === HOME WARDROBE & BOUTIQUE MODAL (8 OUTFITS!) ===
   openWardrobeModal() {
     const render = (body) => {
       const s = this.gs.state;
@@ -628,7 +1100,7 @@ export class TownUI {
       body.innerHTML = '';
       body.appendChild(grid);
     };
-    this.openModal('👗', '棠棠的换装衣柜', '挑选喜欢的裙子，3D 小女孩会立刻换上新装哦！', render, 'wardrobe');
+    this.openModal('👗', '时尚裙装衣橱（共 8 套）', '挑选喜欢的裙子，3D 棠棠会立刻换上新装哦！', render, 'wardrobe');
   }
 
   // === HOME BAKING MODAL ===
@@ -637,7 +1109,8 @@ export class TownUI {
       const s = this.gs.state;
       const grid = document.createElement('div');
       grid.className = 'card-grid';
-      Object.values(RECIPES).forEach((r) => {
+      ['strawberry_cake', 'blueberry_jam', 'pumpkin_pie'].forEach((id) => {
+        const r = RECIPES[id];
         let canMake = s.stamina >= r.staminaCost;
         const ingText = Object.entries(r.ingredients)
           .map(([cid, need]) => {
@@ -659,7 +1132,7 @@ export class TownUI {
             </div>
           </div>
           <div class="item-card-footer">
-            <span class="price-tag">杂货铺售价 🪙 ${r.sellPrice}</span>
+            <span class="price-tag">基础售价 🪙 ${r.sellPrice}</span>
             <button class="btn-primary" ${canMake ? '' : 'disabled'}>开始烘焙</button>
           </div>
         `;
@@ -672,7 +1145,7 @@ export class TownUI {
           s.stats.baked += 1;
           this.gs.addXp(r.xp);
           sound.playHarvest();
-          this.showToast(`香喷喷的 ${r.emoji} ${r.name} 出炉啦！快拿去杂货铺卖个好价钱！`, 'gold');
+          this.showToast(`香喷喷的 ${r.emoji} ${r.name} 出炉啦！去甜蜜烘焙坊卖还能 +25% 哦！`, 'gold');
           render(body);
         });
         grid.appendChild(card);
@@ -688,12 +1161,12 @@ export class TownUI {
     this.openModal(
       '🛏️',
       '休息睡觉',
-      '美美睡一觉，迎接阳光明媚的新一天！',
+      '逛了一整天小镇，美美睡一觉迎接新清晨！',
       (body) => {
         body.innerHTML = `
           <div style="text-align:center;padding:12px 0;">
             <p style="font-size:1rem;line-height:1.7;margin-bottom:20px;">
-              睡觉进入 <strong>第 ${this.gs.state.day + 1} 天</strong> 将会：<br/>
+              睡觉进入 <strong>第 ${this.gs.state.day + 1} 天 清晨 08:00</strong> 将会：<br/>
               ⚡ 恢复棠棠的<strong>全部体力</strong><br/>
               🌱 农田里的作物夜间自动<strong>大幅成长</strong><br/>
               🔥 刷新杂货铺<strong>今日热卖农产品</strong>与每日繁荣分红
@@ -830,7 +1303,6 @@ export class TownUI {
       }
       content.appendChild(grid);
     };
-
     this.openModal('🏛️', '小镇管理处', '升级设施、装扮 3D 小镇风景，让棠棠的小镇越来越繁荣！', render, 'townhall');
   }
 
@@ -839,7 +1311,7 @@ export class TownUI {
     this.openModal(
       '🎒',
       '棠棠的小背包',
-      '查看已收获的农作物、烘焙甜点与随身补给品',
+      '查看已收获的农作物、甜点花束、湖畔渔获与补给品',
       (body) => {
         const s = this.gs.state;
         const rows = [];
@@ -849,13 +1321,16 @@ export class TownUI {
         Object.values(RECIPES).forEach((r) => {
           if ((s.baked[r.id] || 0) > 0) rows.push(`${r.emoji} ${r.name} × ${s.baked[r.id]}`);
         });
+        FISH_TYPES.forEach((f) => {
+          if ((s.fish[f.id] || 0) > 0) rows.push(`${f.emoji} ${f.name} × ${s.fish[f.id]}`);
+        });
         Object.values(CONSUMABLES).forEach((c) => {
           if ((s.consumables[c.id] || 0) > 0) rows.push(`${c.emoji} ${c.name} × ${s.consumables[c.id]}`);
         });
 
         body.innerHTML =
           rows.length === 0
-            ? `<p style="text-align:center;padding:24px;color:var(--text-muted);font-weight:700;">背包空空的，快去开心农场种植收获吧 🌱</p>`
+            ? `<p style="text-align:center;padding:24px;color:var(--text-muted);font-weight:700;">背包空空的，快去开心农场种植或去湖畔钓鱼吧 🌱</p>`
             : `<div class="card-grid">${rows
                 .map((txt) => `<div class="item-card"><strong style="font-size:1.02rem;">${txt}</strong></div>`)
                 .join('')}</div>`;
@@ -864,50 +1339,80 @@ export class TownUI {
     );
   }
 
-  // === QUICK MAP / FAST TRAVEL MODAL ===
+  // === GRAND 12-ROOM DISTRICT MAP MODAL ===
   openMapModal() {
-    this.openModal(
-      '🗺️',
-      '小镇导航地图',
-      '点击任意地点快速前往，也可以自由漫步探索',
-      (body) => {
-        const destinations = [
-          { emoji: '🌱', name: '开心农场 · 种植园', desc: '播种、浇水、施肥、收获农作物', x: -11.5, z: 10.5 },
-          { emoji: '🏡', name: '棠棠的小屋', desc: '休息睡觉、换裙子、烘焙甜点', enter: 'home' },
-          { emoji: '🏪', name: '暖暖杂货铺', desc: '购买种子与补给、卖出农产品', enter: 'shop' },
-          { emoji: '🏋️', name: '活力健身房', desc: '跑步机、哑铃、瑜伽提升体能', enter: 'gym' },
-          { emoji: '🏛️', name: '小镇管理处', desc: '升级建筑、建造风车与樱花树', enter: 'townhall' },
-          { emoji: '⛲', name: '阳光中心广场', desc: '小镇中心的喷泉与花坛', x: 0, z: 5.5 },
-        ];
-        const grid = document.createElement('div');
-        grid.className = 'card-grid';
-        destinations.forEach((dest) => {
+    const s = this.gs.state;
+    let filterDistrict = '全部';
+    const districts = ['全部', '东侧商业街', '北侧文化区', '南侧湖畔区', '西侧田园区'];
+
+    const render = (body) => {
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>🗺️ 探索进度：已走进 <strong>${s.roomsVisited.length} / 12</strong> 个小镇房间</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-secondary" id="btn-go-farm">🌱 去开心农场</button>
+            <button class="btn-secondary" id="btn-go-plaza">⛲ 回中心广场</button>
+          </div>
+        </div>
+        <div class="tab-bar" id="map-tabs">
+          ${districts
+            .map((d) => `<button class="tab-btn ${filterDistrict === d ? 'active' : ''}" data-dist="${d}">${d}</button>`)
+            .join('')}
+        </div>
+        <div class="card-grid" id="map-grid"></div>
+      `;
+
+      body.querySelector('#btn-go-farm').addEventListener('click', () => {
+        this.closeModal();
+        this.engine.teleportOutdoor(-19, 12, '🌱 开心农场');
+      });
+      body.querySelector('#btn-go-plaza').addEventListener('click', () => {
+        this.closeModal();
+        this.engine.teleportOutdoor(0, 6.5, '⛲ 阳光中心广场');
+      });
+
+      body.querySelectorAll('[data-dist]').forEach((b) => {
+        b.addEventListener('click', () => {
+          sound.playClick();
+          filterDistrict = b.dataset.dist;
+          render(body);
+        });
+      });
+
+      const grid = body.querySelector('#map-grid');
+      Object.values(BUILDINGS)
+        .filter((b) => filterDistrict === '全部' || b.district === filterDistrict)
+        .forEach((b) => {
+          const visited = s.roomsVisited.includes(b.id);
           const card = document.createElement('div');
           card.className = 'item-card';
           card.innerHTML = `
             <div class="item-card-top">
-              <div class="item-emoji-box">${dest.emoji}</div>
+              <div class="item-emoji-box">${b.emoji}</div>
               <div class="item-info">
-                <h3>${dest.name}</h3>
-                <p>${dest.desc}</p>
+                <h3>${b.name}</h3>
+                <p>${b.desc}</p>
+                <div class="item-meta">${b.district} · ${visited ? '✅ 已探索' : '✨ 未探索'}</div>
               </div>
             </div>
             <div class="item-card-footer">
-              <span></span>
-              <button class="btn-mint">${dest.enter ? '直接进入房间' : '前往此处'}</button>
+              <button class="btn-secondary" data-walk>走到门口</button>
+              <button class="btn-mint" data-enter>直接进门</button>
             </div>
           `;
-          card.querySelector('button').addEventListener('click', () => {
+          card.querySelector('[data-walk]').addEventListener('click', () => {
             this.closeModal();
-            if (dest.enter) this.engine.enterBuilding(dest.enter);
-            else this.engine.teleportOutdoor(dest.x, dest.z, dest.name);
+            this.engine.teleportOutdoor(b.doorPos.x, b.doorPos.z + 1.5, `${b.emoji} ${b.name}门口`);
+          });
+          card.querySelector('[data-enter]').addEventListener('click', () => {
+            this.closeModal();
+            this.engine.enterBuilding(b.id);
           });
           grid.appendChild(card);
         });
-        body.appendChild(grid);
-      },
-      'map'
-    );
+    };
+
+    this.openModal('🗺️', '棠棠的小镇全景地图（12 栋建筑）', '既可以自由漫步一整天，也可以按街区快速前往任意房间！', render, 'map');
   }
 
   // === HELP & SAVE MODAL ===
@@ -921,8 +1426,9 @@ export class TownUI {
           <div style="line-height:1.9;font-size:0.94rem;">
             <p><strong>🚶 移动：</strong>按 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键行走（按住 <kbd>Shift</kbd> 奔跑），也可以直接 <strong>鼠标左键点击地面</strong> 自动寻路。</p>
             <p><strong>🎥 视角：</strong>按住 <strong>鼠标右键拖拽</strong> 旋转 3D 视角，滚轮缩放远近。</p>
-            <p><strong>✨ 交互：</strong>靠近农田、建筑大门或室内家具时，按 <kbd>E</kbd>（或 <kbd>Space</kbd> / 点击底部提示条）进行交互。</p>
-            <p><strong>🎒 快捷键：</strong><kbd>B</kbd> 打开背包 · <kbd>M</kbd> 打开小镇导航地图。</p>
+            <p><strong>✨ 交互：</strong>靠近农田、建筑大门、小镇居民或室内家具时，按 <kbd>E</kbd>（或 <kbd>Space</kbd> / 点击底部提示条）进行交互。</p>
+            <p><strong>🌅 昼夜变化：</strong>随着逛小镇的时间流逝，天空会从清晨过渡到金黄傍晚和亮起路灯的温馨夜晚，回小屋睡觉即可迎接下一天！</p>
+            <p><strong>🎒 快捷键：</strong><kbd>B</kbd> 打开背包 · <kbd>M</kbd> 打开 12 建筑全景地图。</p>
             <hr style="margin:18px 0;border:none;border-top:1px solid #eadbc8;" />
             <div style="display:flex;justify-content:space-between;align-items:center;">
               <span style="color:var(--text-muted);font-size:0.84rem;">想重新开始一段小镇旅程？</span>

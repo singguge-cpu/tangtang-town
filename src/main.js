@@ -2,7 +2,7 @@ import './styles/main.css';
 import { gameState } from './game/state.js';
 import { TownEngine } from './game/engine.js';
 import { TownUI } from './ui/hud.js';
-import { CROPS } from './game/data.js';
+import { CROPS, VILLAGER_GREETINGS } from './game/data.js';
 import { sound } from './game/audio.js';
 
 const container = document.getElementById('canvas-container');
@@ -13,18 +13,22 @@ const engine = new TownEngine(container, gameState, {
   onTransition(text, midFn) {
     ui?.showTransition(text, midFn);
   },
-  onLocationChange(locId) {
-    ui?.updateLocation(locId);
+  onLocationChange(locId, firstVisit) {
+    ui?.updateLocation(locId, firstVisit);
   },
   onPromptUpdate(promptData) {
     ui?.updatePrompt(promptData);
+  },
+  onVillagerTalk(idx) {
+    const v = VILLAGER_GREETINGS[idx] || VILLAGER_GREETINGS[0];
+    sound.playHarvest();
+    ui?.showToast(`${v.emoji} ${v.name}：「${v.line}」`, 'success');
   },
   onPlotInteract(plotIndex, x, z) {
     const s = gameState.state;
     const plot = s.farmPlots[plotIndex];
     if (!plot) return;
 
-    // 1. Unlock locked plot
     if (!plot.unlocked) {
       if (s.coins < plot.unlockCost) {
         ui.showToast(`金币不足！开垦这块土地需要 🪙 ${plot.unlockCost} 金币`);
@@ -42,16 +46,15 @@ const engine = new TownEngine(container, gameState, {
       return;
     }
 
-    // 2. Plant seed on empty plot
     if (!plot.cropId) {
       const seedId = s.selectedSeed;
       const crop = CROPS[seedId];
       if ((s.seeds[seedId] || 0) <= 0) {
-        ui.showToast(`${crop.emoji} ${crop.name}种子用完了，去【暖暖杂货铺】进货吧！`);
+        ui.showToast(`${crop.emoji} ${crop.name}种子用完了，去东侧商业街【暖暖杂货铺】进货吧！`);
         return;
       }
       if (!gameState.consumeStamina(4)) {
-        ui.showToast('体力不足啦！喝瓶元气果汁或回小屋睡觉恢复体力 ⚡');
+        ui.showToast('体力不足啦！去猫猫咖啡馆、诊所或回小屋恢复体力 ⚡');
         return;
       }
       s.seeds[seedId] -= 1;
@@ -68,12 +71,10 @@ const engine = new TownEngine(container, gameState, {
       return;
     }
 
-    // 3. Harvest ready crop
     if (plot.ready) {
       const crop = CROPS[plot.cropId];
       s.harvest[crop.id] = (s.harvest[crop.id] || 0) + 1;
       s.stats.harvested += 1;
-      // Level 3 farm gives direct bonus coins on harvest!
       let bonusMsg = '';
       if ((s.buildingLevels.farm || 1) >= 3) {
         const bonus = Math.round(crop.sellPrice * 0.15);
@@ -92,10 +93,9 @@ const engine = new TownEngine(container, gameState, {
       return;
     }
 
-    // 4. Water growing crop
     if (!plot.watered) {
       if (!gameState.consumeStamina(3)) {
-        ui.showToast('体力不足啦！喝瓶元气果汁或回小屋睡觉 ⚡');
+        ui.showToast('体力不足啦！喝瓶果汁或去诊所休息一下 ⚡');
         return;
       }
       plot.watered = true;
@@ -109,7 +109,6 @@ const engine = new TownEngine(container, gameState, {
       return;
     }
 
-    // 5. Optional: apply fertilizer if available
     if ((s.consumables.fertilizer || 0) > 0) {
       s.consumables.fertilizer -= 1;
       plot.progress = 1;
@@ -126,6 +125,19 @@ const engine = new TownEngine(container, gameState, {
   onInteriorAction(action) {
     if (action === 'shop_market') ui.openShopModal('buy');
     else if (action === 'shop_supplies') ui.openShopModal('supplies');
+    else if (action === 'bakery_modal') ui.openBakeryModal();
+    else if (action === 'cafe_modal') ui.openCafeModal();
+    else if (action === 'pet_cat') {
+      sound.playHarvest();
+      gameState.restoreStamina(6);
+      gameState.state.stats.cafeVisits += 1;
+      gameState.emit('change');
+      ui.showToast('🐱 橘猫布丁发出呼噜呼噜的声音～ 棠棠心情变好，体力 +6 ⚡', 'success');
+    } else if (action === 'florist_modal') ui.openFloristModal();
+    else if (action === 'library_modal') ui.openLibraryModal();
+    else if (action === 'clinic_modal') ui.openClinicModal();
+    else if (action === 'cinema_modal') ui.openCinemaModal();
+    else if (action === 'aquarium_modal') ui.openAquariumModal();
     else if (action === 'gym_treadmill') ui.openGymModal('treadmill');
     else if (action === 'gym_dumbbells') ui.openGymModal('dumbbells');
     else if (action === 'gym_yoga') ui.openGymModal('yoga');
@@ -137,7 +149,6 @@ const engine = new TownEngine(container, gameState, {
   },
 });
 
-// Start paused while welcome screen is visible
 engine.setPaused(true);
 
 ui = new TownUI(gameState, engine);

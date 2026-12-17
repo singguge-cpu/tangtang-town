@@ -12,11 +12,11 @@ export class TownEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9be2ff);
-    this.scene.fog = new THREE.Fog(0x9be2ff, 38, 92);
+    this.scene.fog = new THREE.Fog(0x9be2ff, 50, 130);
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 160);
+    this.camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 210);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
@@ -28,16 +28,16 @@ export class TownEngine {
     container.appendChild(this.renderer.domElement);
 
     // Lighting
-    const hemi = new THREE.HemisphereLight(0xfffbe8, 0x7cb56b, 0.85);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(0xfffbe8, 0x7cb56b, 0.85);
+    this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
-    this.sunLight.position.set(22, 34, 18);
+    this.sunLight.position.set(28, 42, 24);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 95;
-    const d = 32;
+    this.sunLight.shadow.camera.far = 140;
+    const d = 52;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -240,7 +240,8 @@ export class TownEngine {
       this.cameraDistance = 11.5;
       this.walkTarget = null;
       this.targetMarker.visible = false;
-      this.callbacks.onLocationChange(buildingId);
+      const firstVisit = this.gameState.recordRoomVisit(buildingId);
+      this.callbacks.onLocationChange(buildingId, firstVisit);
     });
   }
 
@@ -254,18 +255,17 @@ export class TownEngine {
       }
       this.townWorld.root.visible = true;
       this.currentLocation = 'outdoor';
-      this.scene.background.setHex(0x9be2ff);
-      this.scene.fog.near = 38;
-      this.scene.fog.far = 92;
+      this.scene.fog.near = 50;
+      this.scene.fog.far = 130;
 
-      const pos = customPos || (prevDef ? { x: prevDef.doorPos.x, z: prevDef.doorPos.z + 1.2 } : this.savedOutdoorPos);
+      const pos = customPos || (prevDef ? { x: prevDef.doorPos.x, z: prevDef.doorPos.z + 1.4 } : this.savedOutdoorPos);
       this.tangtang.group.position.set(pos.x, 0, pos.z);
       this.tangtang.group.rotation.y = 0;
-      this.cameraDistance = 15.5;
+      this.cameraDistance = 16.5;
       this.walkTarget = null;
       this.targetMarker.visible = false;
       this.townWorld.syncWithState(this.gameState.state);
-      this.callbacks.onLocationChange('outdoor');
+      this.callbacks.onLocationChange('outdoor', false);
     });
   }
 
@@ -289,6 +289,8 @@ export class TownEngine {
       this.exitToTown();
     } else if (item.type === 'plot') {
       this.callbacks.onPlotInteract(item.plotIndex, item.x, item.z);
+    } else if (item.type === 'villager') {
+      this.callbacks.onVillagerTalk?.(item.villagerIndex);
     } else if (item.type === 'action') {
       this.callbacks.onInteriorAction(item.action);
     }
@@ -306,7 +308,7 @@ export class TownEngine {
 
   isBlocked(x, z) {
     if (this.currentLocation === 'outdoor') {
-      if (Math.hypot(x, z) > 29) return true;
+      if (Math.hypot(x, z) > 54) return true;
     } else if (this.activeInterior) {
       const b = this.activeInterior.bounds;
       if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return true;
@@ -489,10 +491,49 @@ export class TownEngine {
     }
   }
 
+  updateDayNightLighting() {
+    if (this.currentLocation !== 'outdoor') {
+      this.sunLight.color.setHex(0xfff4e0);
+      this.sunLight.intensity = 1.25;
+      this.hemiLight.intensity = 0.9;
+      return;
+    }
+    const h = this.gameState.state.timeOfDay;
+    if (h < 16.5) {
+      // Bright sunny daytime
+      this.scene.background.setHex(0x9be2ff);
+      this.scene.fog.color.setHex(0x9be2ff);
+      this.sunLight.color.setHex(0xfff4d6);
+      this.sunLight.intensity = 1.35;
+      this.hemiLight.intensity = 0.88;
+      this.townWorld.setLampGlow(0.15);
+    } else if (h < 19.2) {
+      // Golden warm sunset!
+      this.scene.background.setHex(0xffbe86);
+      this.scene.fog.color.setHex(0xffbe86);
+      this.sunLight.color.setHex(0xff9f68);
+      this.sunLight.intensity = 1.15;
+      this.hemiLight.intensity = 0.72;
+      this.townWorld.setLampGlow(0.85);
+    } else {
+      // Cozy lantern-lit evening!
+      this.scene.background.setHex(0x283655);
+      this.scene.fog.color.setHex(0x283655);
+      this.sunLight.color.setHex(0x8ecae6);
+      this.sunLight.intensity = 0.65;
+      this.hemiLight.intensity = 0.55;
+      this.townWorld.setLampGlow(1.6);
+    }
+  }
+
   animate() {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
     this.elapsed += dt;
+
+    if (!this.paused) {
+      this.gameState.tickTime(dt);
+    }
 
     // Crop real-time growth tick
     const cropsChanged = this.gameState.tickCrops(dt);
@@ -504,6 +545,7 @@ export class TownEngine {
     this.updateInteractables();
     this.updateCamera(dt);
     this.updateParticles(dt);
+    this.updateDayNightLighting();
 
     if (this.currentLocation === 'outdoor') {
       this.townWorld.update(this.elapsed, dt);
