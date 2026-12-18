@@ -1,0 +1,92 @@
+{
+  "entities": {
+    "TownSave": {
+      "title": "Town Save",
+      "description": "Private cloud save state for a player's Tangtang's Town progress",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the save owner",
+          "maxLength": 128
+        },
+        "stateJson": {
+          "type": "string",
+          "description": "Serialized JSON snapshot of the player's town state",
+          "maxLength": 65536
+        },
+        "day": {
+          "type": "number",
+          "description": "Current in-game day"
+        },
+        "level": {
+          "type": "number",
+          "description": "Current player level"
+        },
+        "prosperity": {
+          "type": "number",
+          "description": "Current town prosperity score"
+        },
+        "population": {
+          "type": "number",
+          "description": "Current town population"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last save",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "stateJson", "day", "level", "prosperity", "population", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "PII-free town prosperity and population ranking entry visible to signed-in players",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the town mayor",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public mayor display name (no email/PII)",
+          "maxLength": 60
+        },
+        "level": {
+          "type": "number",
+          "description": "Mayor level"
+        },
+        "prosperity": {
+          "type": "number",
+          "description": "Town prosperity score"
+        },
+        "population": {
+          "type": "number",
+          "description": "Town population count"
+        },
+        "roomsVisited": {
+          "type": "number",
+          "description": "Count of explored 3D rooms (0-12)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last sync",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "displayName", "level", "prosperity", "population", "roomsVisited", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/townSaves/{userId}": {
+      "schema": "TownSave",
+      "description": "Per-user private cloud save document keyed by Firebase Auth UID"
+    },
+    "/leaderboard/{userId}": {
+      "schema": "LeaderboardEntry",
+      "description": "PII-free town prosperity leaderboard entries readable by signed-in players and writable only by the owner"
+    }
+  }
+}

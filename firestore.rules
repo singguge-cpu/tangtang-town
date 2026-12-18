@@ -1,0 +1,89 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// Collection townSaves (ID: {userId} == request.auth.uid) -> fields:
+//   ownerId: string (required, immutable, == userId, size <= 128)
+//   stateJson: string (required, size <= 65536)
+//   day: number (required, >= 1, <= 100000)
+//   level: number (required, >= 1, <= 1000)
+//   prosperity: number (required, >= 0, <= 10000000)
+//   population: number (required, >= 0, <= 10000000)
+//   updatedAt: string (required, size <= 64)
+// Collection leaderboard (ID: {userId} == request.auth.uid) -> fields:
+//   ownerId: string (required, immutable, == userId, size <= 128)
+//   displayName: string (required, size >= 1, size <= 60)
+//   level: number (required, >= 1, <= 1000)
+//   prosperity: number (required, >= 0, <= 10000000)
+//   population: number (required, >= 0, <= 10000000)
+//   roomsVisited: number (required, >= 0, <= 12)
+//   updatedAt: string (required, size <= 64)
+//
+// Access Matrix:
+// Collection townSaves -> get/list: owner only (userId == request.auth.uid); create: owner only with ownerId == userId; update: owner only with ownerId immutable; delete: owner only.
+// Collection leaderboard -> get/list: any signed-in user (PII-free public ranking); create: owner only with ownerId == userId; update: owner only with ownerId immutable; delete: owner only.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidTownSave(data, userId) {
+      return data.keys().hasAll(['ownerId', 'stateJson', 'day', 'level', 'prosperity', 'population', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'stateJson', 'day', 'level', 'prosperity', 'population', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.stateJson is string
+        && data.stateJson.size() >= 2
+        && data.stateJson.size() <= 65536
+        && data.day is number && data.day >= 1 && data.day <= 100000
+        && data.level is number && data.level >= 1 && data.level <= 1000
+        && data.prosperity is number && data.prosperity >= 0 && data.prosperity <= 10000000
+        && data.population is number && data.population >= 0 && data.population <= 10000000
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'level', 'prosperity', 'population', 'roomsVisited', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'level', 'prosperity', 'population', 'roomsVisited', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && data.level is number && data.level >= 1 && data.level <= 1000
+        && data.prosperity is number && data.prosperity >= 0 && data.prosperity <= 10000000
+        && data.population is number && data.population >= 0 && data.population <= 10000000
+        && data.roomsVisited is number && data.roomsVisited >= 0 && data.roomsVisited <= 12
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    match /townSaves/{userId} {
+      allow get, delete: if isOwner(userId);
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidTownSave(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidTownSave(request.resource.data, userId);
+    }
+
+    match /leaderboard/{userId} {
+      allow get, list: if isAuthenticated();
+      allow delete: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidLeaderboardEntry(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidLeaderboardEntry(request.resource.data, userId);
+    }
+  }
+}

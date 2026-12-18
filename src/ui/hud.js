@@ -16,6 +16,15 @@ import {
 } from '../game/data.js';
 import { getItemInfo } from '../game/state.js';
 import { VEHICLE_DEFS, PET_DEFS } from '../game/vehicles.js';
+import {
+  auth,
+  signInWithGoogle,
+  signOutGoogle,
+  observeAuth,
+  saveTownToCloud,
+  loadTownFromCloud,
+  fetchLeaderboard,
+} from '../game/cloud.js';
 import { sound } from '../game/audio.js';
 
 export class TownUI {
@@ -64,6 +73,7 @@ export class TownUI {
       btnOpenBarns: document.getElementById('btn-open-barns'),
       btnOpenFactory: document.getElementById('btn-open-factory'),
       btnOpenPets: document.getElementById('btn-open-pets'),
+      btnOpenCloud: document.getElementById('btn-open-cloud'),
       btnWeather: document.getElementById('btn-weather'),
       badgeHeli: document.getElementById('badge-heli'),
       badgeTrain: document.getElementById('badge-train'),
@@ -136,6 +146,16 @@ export class TownUI {
     this.els.btnOpenBarns.addEventListener('click', () => this.openBarnsModal());
     this.els.btnOpenFactory.addEventListener('click', () => this.openFactoryModal());
     this.els.btnOpenPets.addEventListener('click', () => this.openPetsAndWheelModal());
+    this.els.btnOpenCloud.addEventListener('click', () => this.openCloudModal());
+
+    observeAuth((user) => {
+      if (this.els.btnOpenCloud) {
+        this.els.btnOpenCloud.textContent = user ? '☁️' : '☁️';
+        this.els.btnOpenCloud.title = user
+          ? `已登录 ${user.displayName || 'Google 账号'} · 点击云存档与排行榜`
+          : '登录 Google 开启跨设备云存档与全镇排行榜';
+      }
+    });
 
     // Vehicle HUD buttons (support press-and-hold for helicopter ascend/descend!)
     this.els.btnVhUp.addEventListener('pointerdown', () => (this.engine.holdAscend = true));
@@ -2103,6 +2123,136 @@ export class TownUI {
       });
     };
     this.openModal('🎁', '神秘惊喜盲盒机', '试试手气，开出小镇稀有好礼！', render, 'gacha');
+  }
+
+  // === GOOGLE CLOUD SAVE & TOWN PROSPERITY LEADERBOARD MODAL ===
+  openCloudModal() {
+    const render = async (body) => {
+      const user = auth.currentUser;
+      const standaloneUrl = new URL(window.location.href);
+      if (standaloneUrl.hostname === '127.0.0.1') standaloneUrl.hostname = 'localhost';
+
+      if (!user) {
+        body.innerHTML = `
+          <div style="text-align:center;padding:18px 8px;">
+            <div style="font-size:3.2rem;margin-bottom:10px;">☁️</div>
+            <h3>Google Cloud 云存档 & 全镇繁荣排行榜</h3>
+            <p style="color:var(--text-muted);margin:10px 0 22px;line-height:1.6;">
+              使用你的 Google 账号一键登录，即可把《棠棠的小镇》进度安全同步到 <strong>Firestore 云数据库</strong>（跨电脑/手机永不丢失），并登上全镇镇长繁荣度排行榜！
+            </p>
+            <button class="btn-primary btn-large" id="btn-google-signin">🔐 使用 Google 账号登录</button>
+            <div id="auth-fallback" style="margin-top:14px;font-size:0.84rem;color:var(--text-muted);"></div>
+          </div>
+        `;
+        body.querySelector('#btn-google-signin').addEventListener('click', async () => {
+          try {
+            const u = await signInWithGoogle();
+            if (!u) return;
+            sound.playLevelUp();
+            this.showToast(`🎉 欢迎回来，${u.displayName || '镇长'}！已连接 Google 云存档`, 'gold');
+            render(body);
+          } catch (err) {
+            const code = err?.code || '';
+            const fb = body.querySelector('#auth-fallback');
+            if (
+              window.self !== window.top ||
+              code === 'auth/popup-blocked' ||
+              code === 'auth/popup-closed-by-user' ||
+              code === 'auth/cancelled-popup-request' ||
+              code === 'auth/unauthorized-domain'
+            ) {
+              fb.innerHTML = `弹窗被拦截或处于嵌入式预览中，请 <a href="${standaloneUrl.toString()}" target="_blank" rel="noopener noreferrer" style="color:var(--coral-deep);font-weight:800;">Open in Browser to Sign In</a>`;
+            } else {
+              fb.textContent = `登录遇到问题：${err?.message || code}`;
+            }
+          }
+        });
+        return;
+      }
+
+      body.innerHTML = `
+        <div class="hot-banner">
+          <span>👤 已登录：<strong>${user.displayName || '阳光镇长'}</strong>（Google Cloud Firestore）</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-mint" id="btn-cloud-save">☁️ 保存到云端</button>
+            <button class="btn-secondary" id="btn-cloud-load">⬇️ 读取云存档</button>
+            <button class="btn-secondary" id="btn-google-signout">退出</button>
+          </div>
+        </div>
+        <h3 style="margin:6px 0 10px;font-size:1rem;">🏆 全镇镇长繁荣度排行榜（Firestore 实时同步）</h3>
+        <div id="lb-list" style="display:flex;flex-direction:column;gap:8px;">
+          <p style="color:var(--text-muted);font-size:0.86rem;">正在加载排行榜...</p>
+        </div>
+      `;
+
+      body.querySelector('#btn-cloud-save').addEventListener('click', async () => {
+        try {
+          await saveTownToCloud(this.gs.state);
+          sound.playLevelUp();
+          this.showToast('☁️ 小镇进度已安全同步至 Google Cloud Firestore 并更新排行榜！', 'gold');
+          render(body);
+        } catch (err) {
+          this.showToast(`云存档保存失败：${err.message}`);
+        }
+      });
+
+      body.querySelector('#btn-cloud-load').addEventListener('click', async () => {
+        try {
+          const remote = await loadTownFromCloud();
+          if (!remote) {
+            this.showToast('云端还没有存档哦，先点击“保存到云端”吧！');
+            return;
+          }
+          this.gs.applyCloudState(remote);
+          this.engine.applyOutfit(this.gs.state.outfit);
+          this.engine.setPet(this.gs.state.activePet);
+          this.engine.syncWorld();
+          sound.playHarvest();
+          this.showToast('☁️ 已从 Google Cloud 恢复你的小镇存档！', 'success');
+          render(body);
+        } catch (err) {
+          this.showToast(`读取云存档失败：${err.message}`);
+        }
+      });
+
+      body.querySelector('#btn-google-signout').addEventListener('click', async () => {
+        await signOutGoogle();
+        sound.playClick();
+        this.showToast('已退出 Google 账号');
+        render(body);
+      });
+
+      try {
+        const list = await fetchLeaderboard();
+        const lbEl = body.querySelector('#lb-list');
+        if (!lbEl) return;
+        if (list.length === 0) {
+          lbEl.innerHTML = `<p style="color:var(--text-muted);font-size:0.86rem;">还没有镇长上榜，快点击上方【☁️ 保存到云端】成为第 1 名！</p>`;
+        } else {
+          lbEl.innerHTML = list
+            .map(
+              (item, i) => `
+              <div class="item-card" style="flex-direction:row;align-items:center;padding:10px 14px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <strong style="font-size:1.1rem;min-width:28px;">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}</strong>
+                  <div>
+                    <strong>${item.displayName}</strong>
+                    <div style="font-size:0.78rem;color:var(--text-muted);">Lv.${item.level} · 探索 ${item.roomsVisited}/12 建筑</div>
+                  </div>
+                </div>
+                <div style="font-weight:900;color:#a62c4e;">🌸 ${item.prosperity} · 👥 ${item.population}</div>
+              </div>
+            `
+            )
+            .join('');
+        }
+      } catch (err) {
+        const lbEl = body.querySelector('#lb-list');
+        if (lbEl) lbEl.innerHTML = `<p style="color:var(--coral-deep);font-size:0.84rem;">排行榜加载失败：${err.message}</p>`;
+      }
+    };
+
+    this.openModal('☁️', 'Google Cloud 云存档与排行榜', '由 Firebase Auth + Firestore Enterprise 驱动', render, 'cloud');
   }
 
   // === HELP & SAVE MODAL ===

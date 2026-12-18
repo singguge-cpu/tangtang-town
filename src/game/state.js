@@ -271,6 +271,37 @@ class GameStateManager {
     this.emit('reset');
   }
 
+  applyCloudState(parsed) {
+    if (!parsed || typeof parsed !== 'object') return false;
+    const base = createDefaultState();
+    this.state = {
+      ...base,
+      ...parsed,
+      seeds: { ...base.seeds, ...(parsed.seeds || {}), wheat: 99 },
+      harvest: { ...base.harvest, ...(parsed.harvest || {}) },
+      animal: { ...base.animal, ...(parsed.animal || {}) },
+      baked: { ...base.baked, ...(parsed.baked || {}) },
+      fish: { ...base.fish, ...(parsed.fish || {}) },
+      materials: { ...base.materials, ...(parsed.materials || {}) },
+      consumables: { ...base.consumables, ...(parsed.consumables || {}) },
+      barns: { ...base.barns, ...(parsed.barns || {}) },
+      buildingLevels: { ...base.buildingLevels, ...(parsed.buildingLevels || {}) },
+      decorations: { ...base.decorations, ...(parsed.decorations || {}) },
+      stats: { ...base.stats, ...(parsed.stats || {}) },
+      booksRead: Array.isArray(parsed.booksRead) ? parsed.booksRead : [],
+      roomsVisited: Array.isArray(parsed.roomsVisited) ? parsed.roomsVisited : [],
+      ownedVehicles: Array.isArray(parsed.ownedVehicles) ? parsed.ownedVehicles : base.ownedVehicles,
+      ownedPets: Array.isArray(parsed.ownedPets) ? parsed.ownedPets : base.ownedPets,
+      openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
+      heliOrders: Array.isArray(parsed.heliOrders) && parsed.heliOrders.length > 0 ? parsed.heliOrders : base.heliOrders,
+      train: parsed.train && Array.isArray(parsed.train.cars) ? parsed.train : base.train,
+      farmPlots: Array.isArray(parsed.farmPlots) && parsed.farmPlots.length === 16 ? parsed.farmPlots : base.farmPlots,
+    };
+    this.save(true);
+    this.emit('cloudLoaded');
+    return true;
+  }
+
   subscribe(fn) {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
