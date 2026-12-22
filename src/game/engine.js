@@ -58,6 +58,38 @@ export class TownEngine {
     this.savedOutdoorPos = { x: 0, z: 5.5 };
     this.tangtang.group.position.set(0, 0, 5.5);
 
+    // Cute always-visible floating locator tag above Tangtang so she is never lost!
+    const tagCanvas = document.createElement('canvas');
+    tagCanvas.width = 220;
+    tagCanvas.height = 68;
+    const tCtx = tagCanvas.getContext('2d');
+    tCtx.fillStyle = 'rgba(255, 117, 143, 0.92)';
+    tCtx.beginPath();
+    tCtx.roundRect(14, 6, 192, 44, 22);
+    tCtx.fill();
+    tCtx.strokeStyle = '#ffffff';
+    tCtx.lineWidth = 4;
+    tCtx.stroke();
+    tCtx.fillStyle = '#ffffff';
+    tCtx.beginPath();
+    tCtx.moveTo(98, 50);
+    tCtx.lineTo(122, 50);
+    tCtx.lineTo(110, 64);
+    tCtx.closePath();
+    tCtx.fill();
+    tCtx.font = 'bold 26px "Noto Sans SC", sans-serif';
+    tCtx.textAlign = 'center';
+    tCtx.textBaseline = 'middle';
+    tCtx.fillText('👧 棠棠', 110, 29);
+    const tagTex = new THREE.CanvasTexture(tagCanvas);
+    tagTex.colorSpace = THREE.SRGBColorSpace;
+    const tagMat = new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthTest: false });
+    this.tangtangTag = new THREE.Sprite(tagMat);
+    this.tangtangTag.scale.set(1.75, 0.54, 1);
+    this.tangtangTag.position.set(0, 2.55, 0);
+    this.tangtangTag.renderOrder = 999;
+    this.tangtang.group.add(this.tangtangTag);
+
     // Pet companion
     this.petObj = null;
     this.setPet(this.gameState.state.activePet);
@@ -577,9 +609,28 @@ export class TownEngine {
     }
     this.callbacks.onTransition(`前往 ${label}...`, () => {
       this.tangtang.group.position.set(x, 0, z);
+      this.tangtang.group.rotation.y = 0;
+      this.cameraMode = 'follow';
+      this.cameraYaw = 0;
+      this.cameraPitch = 0.54;
+      this.cameraDistance = 15.5;
       this.walkTarget = null;
       this.targetMarker.visible = false;
+      this.callbacks.onCameraModeChange?.('follow');
     });
+  }
+
+  getOutdoorZoneLabel() {
+    const p = this.tangtang.group.position;
+    if (p.x < -27 && p.z > 10 && p.z < 35) return '🏗️ 梦想建筑工地';
+    if (p.x < -12 && p.z >= 3 && p.z <= 21) return '🌾 开心农场';
+    if (p.x < -25 && p.z >= -8 && p.z < 10) return '🐄 阳光牧场';
+    if (p.x > 25 && p.z > 24) return '🎡 湖畔摩天轮区';
+    if (p.x < -20 && p.z < -18) return '🎀 娃娃屋花园';
+    if (p.x > 13 && p.z > -12 && p.z < 18) return '🏪 东侧商业街';
+    if (p.z < -15) return '🏛️ 北侧文化区';
+    if (p.z > 13) return '🌊 南侧湖畔区';
+    return '⛲ 阳光中心广场';
   }
 
   triggerInteraction(item) {

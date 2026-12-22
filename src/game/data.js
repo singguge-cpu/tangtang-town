@@ -381,7 +381,7 @@ export const BUILDINGS = {
   gym: { id: 'gym', district: '南侧湖畔区', name: '活力健身房', shortName: '健身房', emoji: '🏋️', desc: '跑步机、哑铃、瑜伽节拍锻炼，永久提升体力与移速', position: { x: 18, z: 26 }, doorPos: { x: 18, z: 30.6 }, roofColor: 0x457b9d, wallColor: 0xf1faee, style: 'modern' },
   cafe: { id: 'cafe', district: '南侧湖畔区', name: '湖畔猫猫咖啡馆', shortName: '猫咖', emoji: '☕', desc: '撸 3D 小猫、品尝猫爪拿铁、咖啡师兼职赚钱', position: { x: -16, z: 26 }, doorPos: { x: -16, z: 30.6 }, roofColor: 0xbc6c25, wallColor: 0xfff8eb, style: 'cafe' },
   aquarium: { id: 'aquarium', district: '南侧湖畔区', name: '湖畔水族与渔具馆', shortName: '水族馆', emoji: '🎣', desc: '湖畔垂钓小游戏！钓锦鲤与珍珠贝，展示或高价出售', position: { x: 2, z: 34 }, doorPos: { x: 2, z: 38.6 }, roofColor: 0x0096c7, wallColor: 0xeef9ff, style: 'aquarium' },
-  cinema: { id: 'cinema', district: '西侧田园区', name: '星光小影院', shortName: '影院', emoji: '🎬', desc: '观看治愈系小镇电影，获得丰厚经验与繁荣度', position: { x: -30, z: 22 }, doorPos: { x: -30, z: 26.6 }, roofColor: 0xc9184a, wallColor: 0xfff5f8, style: 'cinema' },
+  cinema: { id: 'cinema', district: '南侧湖畔区', name: '星光小影院', shortName: '影院', emoji: '🎬', desc: '观看治愈系小镇电影，获得丰厚经验与繁荣度', position: { x: -22, z: 34 }, doorPos: { x: -22, z: 38.6 }, roofColor: 0xc9184a, wallColor: 0xfff5f8, style: 'cinema' },
 };
 
 export const VILLAGER_GREETINGS = [

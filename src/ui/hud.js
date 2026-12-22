@@ -108,8 +108,9 @@ export class TownUI {
         const t = this.gs.getFormattedTime().split(' ')[1] || '09:00';
         this.els.hudDay.textContent = `D${this.gs.state.day} ${t}`;
       }
+      this.refreshStatusBadge();
       this.updateDockBadges();
-    }, 1000);
+    }, 500);
   }
 
   bindEvents() {
@@ -245,6 +246,7 @@ export class TownUI {
   updateVehicleHUD(vehicleDef) {
     if (!vehicleDef) {
       this.els.vehicleHud.classList.add('hidden');
+      this.refreshStatusBadge();
       return;
     }
     this.els.vhEmoji.textContent = vehicleDef.emoji;
@@ -281,11 +283,43 @@ export class TownUI {
       ? '🎡 下摩天轮'
       : '🚶 下车';
     this.els.vehicleHud.classList.remove('hidden');
+    this.refreshStatusBadge();
   }
 
   updateVehicleTelemetry({ speedKmh, altitude, isAir }) {
     this.els.vhSpeed.textContent = `${speedKmh} km/h`;
     if (isAir) this.els.vhAlt.textContent = `高度 ${altitude}m`;
+  }
+
+  refreshStatusBadge() {
+    if (!this.els.hudLocationText || !this.engine) return;
+    if (this.engine.currentLocation !== 'outdoor') {
+      const b = BUILDINGS[this.engine.currentLocation];
+      if (b) this.els.hudLocationText.textContent = `${b.emoji} ${b.name} · 室内`;
+      return;
+    }
+    if (this.engine.ridingFerris) {
+      this.els.hudLocationText.textContent = '🎡 乘坐中 · 湖畔摩天轮';
+      return;
+    }
+    if (this.engine.operatingCrane) {
+      this.els.hudLocationText.textContent = '🏗️ 操控中 · 巨型塔吊';
+      return;
+    }
+    if (this.engine.activeVehicleId) {
+      if (this.engine.activeVehicleId === 'train') {
+        const rt = this.engine.townWorld.scenicTrain?.route === 'excursion' ? '出镇跨海线' : '环镇观光线';
+        this.els.hudLocationText.textContent = `🚂 驾驶中 · 蒸汽火车(${rt})`;
+        return;
+      }
+      const vDef = VEHICLE_DEFS[this.engine.activeVehicleId];
+      if (vDef) {
+        this.els.hudLocationText.textContent = `${vDef.emoji} 驾驶中 · ${vDef.name}`;
+        return;
+      }
+    }
+    const zone = this.engine.getOutdoorZoneLabel ? this.engine.getOutdoorZoneLabel() : '⛲ 阳光中心广场';
+    this.els.hudLocationText.textContent = `👧 步行 · ${zone}`;
   }
 
   showTransition(text, onMidpoint) {
@@ -314,8 +348,8 @@ export class TownUI {
 
   updateLocation(locId, firstVisit = false) {
     if (locId === 'outdoor') {
-      this.els.hudLocationText.textContent = '阳光广场 · 户外大地图';
       this.els.btnExitRoom.classList.add('hidden');
+      this.refreshStatusBadge();
     } else {
       const b = BUILDINGS[locId];
       this.els.hudLocationText.textContent = `${b.emoji} ${b.name} · 室内`;
@@ -1538,7 +1572,7 @@ export class TownUI {
 
       body.querySelector('#btn-go-construction').addEventListener('click', () => {
         this.closeModal();
-        this.engine.teleportOutdoor(-32, 22, '🏗️ 小镇建筑工地（塔吊与工程车）');
+        this.engine.teleportOutdoor(-30.5, 22, '🏗️ 小镇建筑工地（塔吊与工程车）');
       });
       body.querySelector('#btn-go-ferris').addEventListener('click', () => {
         this.closeModal();
