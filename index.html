@@ -36,19 +36,19 @@
         <div class="welcome-card">
           <div class="welcome-emblem">🌻</div>
           <h1 class="welcome-title">棠棠的小镇</h1>
-          <p class="welcome-subtitle">3D 梦想城镇 · 自由驾驶与直升机飞行 · 12 栋可进入建筑</p>
+          <p class="welcome-subtitle">3D 梦想城镇 · 火车/直升机/工程车自由驾驶 · 13 栋可进入建筑（含棠棠的梦幻娃娃屋）</p>
           <div class="welcome-features">
-            <div class="welcome-feat"><span>🚁</span> 亲自驾驶直升机升空俯瞰与自由降落</div>
-            <div class="welcome-feat"><span>🚓</span> 自行车 / 敞篷车 / 公交车 / 警车随心开</div>
-            <div class="welcome-feat"><span>🚂</span> 农场 / 牧场 / 加工厂 / 火车与订单</div>
-            <div class="welcome-feat"><span>🎡</span> 摩天轮 / 空中光环 / 寻宝 / 萌宠同行</div>
+            <div class="welcome-feat"><span>🚂</span> 亲自开蒸汽火车环游全镇并驶出小镇看海</div>
+            <div class="welcome-feat"><span>🎀</span> 一键回到棠棠的 3D 梦幻娃娃屋换装泡澡</div>
+            <div class="welcome-feat"><span>🏗️</span> 建筑工地开塔吊、挖掘机、翻斗车与压路机</div>
+            <div class="welcome-feat"><span>🎡</span> 花金币乘坐高空摩天轮与直升机俯瞰全镇</div>
           </div>
           <div class="welcome-actions">
             <button id="btn-start-game" class="btn-primary btn-large">开启梦想小镇</button>
           </div>
           <p class="welcome-controls-hint">
             <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动/驾驶 · <kbd>E</kbd> 上下车/交互 ·
-            <kbd>Space</kbd>/<kbd>Shift</kbd> 直升机升降 · <strong>右键拖拽</strong> 旋转视角
+            <kbd>Space</kbd>/<kbd>Shift</kbd> 直升机与塔吊升降 · <strong>右键拖拽</strong> 旋转视角
           </p>
         </div>
       </div>
@@ -91,7 +91,7 @@
           <button id="btn-toggle-cam" class="hud-pill-btn sky" title="切换全景俯视 / 跟随视角 (Tab)">🔭 全景</button>
           <button id="btn-open-cloud" class="hud-icon-sm" title="Google 云存档与全镇排行榜">☁️</button>
           <button id="btn-weather" class="hud-icon-sm" title="切换天气与氛围（晴天/樱花/日落/星夜）">🌤️</button>
-          <button id="btn-quick-map" class="hud-icon-sm" title="12 建筑全景地图 (M)">🗺️</button>
+          <button id="btn-quick-map" class="hud-icon-sm" title="13 建筑全景地图 (M)">🗺️</button>
           <button id="btn-toggle-audio" class="hud-icon-sm" title="开关音效">🔊</button>
           <button id="btn-open-help" class="hud-icon-sm" title="操作指南">❓</button>
         </div>
@@ -99,7 +99,11 @@
 
       <!-- Left Compact Township & Vehicle Dock -->
       <aside id="township-dock" class="township-dock hidden" aria-label="快捷功能栏">
-        <button id="btn-open-garage" class="ts-dock-btn ts-dock-accent" title="载具车库：自行车/小汽车/公交/警车/直升机 (V)">
+        <button id="btn-open-dollhouse" class="ts-dock-btn" style="border-color:rgba(255,143,171,0.55);background:rgba(255,240,245,0.92);" title="一键回到棠棠的 3D 梦幻娃娃屋">
+          <span class="ts-icon">🎀</span>
+          <span class="ts-label">娃娃屋</span>
+        </button>
+        <button id="btn-open-garage" class="ts-dock-btn ts-dock-accent" title="载具车库：火车/工程车/汽车/警车/直升机 (V)">
           <span class="ts-icon">🚗</span>
           <span class="ts-label">载具</span>
         </button>
@@ -110,7 +114,7 @@
         </button>
         <button id="btn-open-train" class="ts-dock-btn" title="梦想小火车货运站">
           <span class="ts-icon">🚂</span>
-          <span class="ts-label">火车</span>
+          <span class="ts-label">货运</span>
           <span class="ts-badge ts-badge-blue" id="badge-train">0/3</span>
         </button>
         <button id="btn-open-barns" class="ts-dock-btn" title="畜牧养殖牧场">
@@ -143,7 +147,7 @@
         <span id="interact-prompt-text">交互</span>
       </div>
 
-      <!-- Vehicle / Helicopter Pilot Controls Bar (Appears only while driving/flying!) -->
+      <!-- Vehicle / Helicopter / Train / Crane / Ferris Controls Bar -->
       <div id="vehicle-hud" class="vehicle-hud hidden">
         <div class="vh-status">
           <span id="vh-emoji">🚗</span>
@@ -152,10 +156,11 @@
           <span class="vh-metric hidden" id="vh-alt">高度 0m</span>
         </div>
         <div class="vh-controls">
-          <button id="btn-vh-up" class="vh-btn sky hidden" title="按住 Space 爬升">⬆️ 上升</button>
-          <button id="btn-vh-down" class="vh-btn sky hidden" title="按住 Shift 下降">⬇️ 下降</button>
-          <button id="btn-vh-horn" class="vh-btn" title="按 H 鸣笛 / 切换警灯">📢 鸣笛</button>
-          <button id="btn-vh-exit" class="vh-btn coral" title="按 E / G 下车或降落">🛬 下车/降落</button>
+          <button id="btn-vh-switch" class="vh-btn sky hidden" title="按 A/D 切换环镇线 / 驶出小镇跨海线">🔀 切换出镇岔道</button>
+          <button id="btn-vh-up" class="vh-btn sky hidden" title="按住 Space 爬升/收钩">⬆️ 上升</button>
+          <button id="btn-vh-down" class="vh-btn sky hidden" title="按住 Shift 下降/放钩">⬇️ 下降</button>
+          <button id="btn-vh-horn" class="vh-btn" title="按 H 鸣笛 / 作业 / 拍照">📢 鸣笛</button>
+          <button id="btn-vh-exit" class="vh-btn coral" title="按 E / G 下车或离开">🛬 下车/降落</button>
         </div>
       </div>
 

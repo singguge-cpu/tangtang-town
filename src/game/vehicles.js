@@ -56,10 +56,58 @@ export const VEHICLE_DEFS = {
     type: 'air',
     speed: 22.0,
     turnSpeed: 2.4,
-    cost: 0, // Directly flyable right away!
+    cost: 0,
     spawn: { x: 11.5, z: -10.5 },
     seatOffset: { x: 0, y: 0.72, z: 0.25 },
     desc: '亲自驾驶直升机升空！Space 爬升、Shift 下降，穿过空中金色光环赢大奖，随时随地自由降落！',
+  },
+  train: {
+    id: 'train',
+    name: '梦想观光蒸汽小火车',
+    emoji: '🚂',
+    type: 'rail',
+    speed: 22.0,
+    turnSpeed: 0,
+    cost: 0,
+    spawn: { x: 0, z: -46 },
+    seatOffset: { x: 0, y: 1.55, z: 2.2 },
+    desc: '亲自驾驶蒸汽火车环绕整座小镇，按 A/D 或按钮还能切换岔道驶出小镇、穿越跨海森林大桥！',
+  },
+  excavator: {
+    id: 'excavator',
+    name: '黄色履带挖掘机',
+    emoji: '🚜',
+    type: 'ground',
+    speed: 13.5,
+    turnSpeed: 2.4,
+    cost: 0,
+    spawn: { x: -34, z: 16 },
+    seatOffset: { x: 0, y: 1.15, z: -0.1 },
+    desc: '工地明星挖掘机！按 H 键挥动液压机械臂挖掘建材，赚取红砖 🧱 与工地奖金！',
+  },
+  dumptruck: {
+    id: 'dumptruck',
+    name: '重型自卸翻斗卡车',
+    emoji: '🚚',
+    type: 'ground',
+    speed: 17.5,
+    turnSpeed: 2.2,
+    cost: 0,
+    spawn: { x: -39, z: 24 },
+    seatOffset: { x: 0, y: 1.05, z: 1.1 },
+    desc: '满载红砖与沙土的大翻斗卡车！按 H 键升起翻斗倾倒建材并获得运输奖励！',
+  },
+  roller: {
+    id: 'roller',
+    name: '重型滚筒压路机',
+    emoji: '🚧',
+    type: 'ground',
+    speed: 12.5,
+    turnSpeed: 2.3,
+    cost: 0,
+    spawn: { x: -33, z: 29 },
+    seatOffset: { x: 0, y: 1.1, z: -0.4 },
+    desc: '超大钢轮滚筒压路机！开过工地道路压平路面，按 H 鸣笛领取修路补贴！',
   },
 };
 
@@ -93,6 +141,9 @@ export function createVehicleMesh(id) {
   let tailRotor = null;
   let redLight = null;
   let blueLight = null;
+  let armPivot = null;
+  let dumpBed = null;
+  let rollerDrum = null;
 
   if (id === 'bicycle') {
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x64dfdf, roughness: 0.35, metalness: 0.2 });
@@ -284,6 +335,115 @@ export function createVehicleMesh(id) {
     mainRotor.add(mast, b1, b2);
 
     group.add(cabin, canopy, tail, fin, tailRotor, mainRotor);
+  } else if (id === 'excavator') {
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.42, metalness: 0.15 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xa8dadc, transparent: true, opacity: 0.75 });
+
+    // Heavy caterpillar tracks
+    [-0.88, 0.88].forEach((tx) => {
+      const track = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 2.75), darkMat);
+      track.position.set(tx, 0.28, 0);
+      track.castShadow = true;
+      group.add(track);
+    });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 2.1), yellowMat);
+    base.position.set(0, 0.72, -0.1);
+    base.castShadow = true;
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.15, 1.35), yellowMat);
+    cab.position.set(-0.15, 1.48, -0.15);
+    cab.castShadow = true;
+    const cabWin = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.72, 0.95), glassMat);
+    cabWin.position.set(-0.15, 1.56, 0.05);
+
+    // Articulated hydraulic boom & digging bucket!
+    armPivot = new THREE.Group();
+    armPivot.position.set(0.45, 1.05, 0.55);
+    const boom1 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 2.1), yellowMat);
+    boom1.position.set(0, 0.65, 0.75);
+    boom1.rotation.x = -0.65;
+    boom1.castShadow = true;
+    const boom2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 1.7), yellowMat);
+    boom2.position.set(0, 0.68, 2.05);
+    boom2.rotation.x = 0.75;
+    const bucket = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.55, 0.75), darkMat);
+    bucket.position.set(0, 0.05, 2.65);
+    bucket.rotation.x = 0.4;
+    bucket.castShadow = true;
+    armPivot.add(boom1, boom2, bucket);
+
+    group.add(base, cab, cabWin, armPivot);
+  } else if (id === 'dumptruck') {
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xf4a261, roughness: 0.45 });
+    const cabMat = new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.4 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.8 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xa8dadc, roughness: 0.2 });
+
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.42, 4.3), darkMat);
+    chassis.position.set(0, 0.56, 0);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.35, 1.45), cabMat);
+    cab.position.set(0, 1.38, 1.25);
+    cab.castShadow = true;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.65, 0.14), glassMat);
+    win.position.set(0, 1.55, 1.98);
+
+    // Tilting Dump Bed!
+    dumpBed = new THREE.Group();
+    dumpBed.position.set(0, 0.85, -1.65);
+    const bedBox = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 2.6), yellowMat);
+    bedBox.position.set(0, 0.55, 1.0);
+    bedBox.castShadow = true;
+    const cargo = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(0.9, 0),
+      new THREE.MeshStandardMaterial({ color: 0xc97b5d, roughness: 0.95 })
+    );
+    cargo.scale.set(1.1, 0.55, 1.3);
+    cargo.position.set(0, 1.08, 1.0);
+    dumpBed.add(bedBox, cargo);
+
+    group.add(chassis, cab, win, dumpBed);
+    [
+      [-1.08, 1.3],
+      [1.08, 1.3],
+      [-1.08, -1.2],
+      [1.08, -1.2],
+    ].forEach(([wx, wz]) => {
+      const w = makeWheel(0.48, 0.3);
+      w.position.set(wx, 0.48, wz);
+      wheels.push(w);
+      group.add(w);
+    });
+  } else if (id === 'roller') {
+    const yellowMat = new THREE.MeshStandardMaterial({ color: 0xffc300, roughness: 0.4 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xadb5bd, metalness: 0.65, roughness: 0.32 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.7 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.95, 2.2), yellowMat);
+    body.position.set(0, 0.98, -0.65);
+    body.castShadow = true;
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 1.45), darkMat);
+    canopy.position.set(0, 2.25, -0.65);
+    [-0.65, 0.65].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.85, 6), darkMat);
+      post.position.set(px, 1.82, -1.2);
+      group.add(post);
+    });
+    const fork = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.25, 1.3), yellowMat);
+    fork.position.set(0, 0.75, 0.95);
+
+    // Giant spinning steel roller drum!
+    rollerDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 2.05, 20), steelMat);
+    rollerDrum.rotation.z = Math.PI / 2;
+    rollerDrum.position.set(0, 0.62, 1.25);
+    rollerDrum.castShadow = true;
+
+    group.add(body, canopy, fork, rollerDrum);
+    [-0.85, 0.85].forEach((wx) => {
+      const w = makeWheel(0.52, 0.34);
+      w.position.set(wx, 0.52, -1.25);
+      wheels.push(w);
+      group.add(w);
+    });
   }
 
   return {
@@ -293,6 +453,9 @@ export function createVehicleMesh(id) {
     tailRotor,
     redLight,
     blueLight,
+    armPivot,
+    dumpBed,
+    rollerDrum,
   };
 }
 

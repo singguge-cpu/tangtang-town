@@ -370,7 +370,8 @@ export const QUESTS = [
 
 export const BUILDINGS = {
   townhall: { id: 'townhall', district: '北侧文化区', name: '小镇管理处', shortName: '管理处', emoji: '🏛️', desc: '升级建筑、建造风车与樱花道、领取每日繁荣分红', position: { x: 0, z: -26 }, doorPos: { x: 0, z: -21.0 }, roofColor: 0xd4a373, wallColor: 0xfff8f0, width: 8.8, depth: 6.4, height: 5.2, style: 'clocktower' },
-  home: { id: 'home', district: '北侧文化区', name: '棠棠的小屋', shortName: '小屋', emoji: '🏡', desc: '休息睡觉进入下一天、换装衣柜、温馨厨房烘焙', position: { x: -16, z: -20 }, doorPos: { x: -16, z: -15.4 }, roofColor: 0xe76f51, wallColor: 0xfff4e6, style: 'cottage' },
+  home: { id: 'home', district: '北侧文化区', name: '棠棠的小屋', shortName: '小屋', emoji: '🏡', desc: '休息睡觉进入下一天、换装衣柜、温馨厨房烘焙与弹钢琴', position: { x: -16, z: -20 }, doorPos: { x: -16, z: -15.4 }, roofColor: 0xe76f51, wallColor: 0xfff4e6, style: 'cottage' },
+  dollhouse: { id: 'dollhouse', district: '北侧文化区', name: '棠棠的梦幻娃娃屋', shortName: '娃娃屋', emoji: '🎀', desc: '专属粉嫩双层娃娃屋！泡泡浴、玩偶茶话会、公主梳妆换装与自由休息', position: { x: -27, z: -26 }, doorPos: { x: -27, z: -21.2 }, roofColor: 0xff8fab, wallColor: 0xfff0f6, width: 7.4, depth: 5.8, height: 4.5, style: 'dollhouse' },
   library: { id: 'library', district: '北侧文化区', name: '静谧小镇图书馆', shortName: '图书馆', emoji: '📚', desc: '研读农业/商业/体能秘籍，获得永久属性加成', position: { x: 16, z: -20 }, doorPos: { x: 16, z: -15.4 }, roofColor: 0x6d597a, wallColor: 0xfdf6ec, style: 'classical' },
   clinic: { id: 'clinic', district: '北侧文化区', name: '仁心小诊所', shortName: '诊所', emoji: '🏥', desc: '元气理疗瞬间回满体力、购买超级能量饮', position: { x: -29, z: -14 }, doorPos: { x: -29, z: -9.4 }, roofColor: 0x52b788, wallColor: 0xf4fff8, style: 'clinic' },
   shop: { id: 'shop', district: '东侧商业街', name: '暖暖杂货铺', shortName: '杂货铺', emoji: '🏪', desc: '买 8 种种子与化肥、高价出售农产与加工品', position: { x: 20, z: -5 }, doorPos: { x: 20, z: -0.4 }, roofColor: 0x2a9d8f, wallColor: 0xfefae0, style: 'shop' },

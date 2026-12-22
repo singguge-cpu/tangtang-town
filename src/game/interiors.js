@@ -189,6 +189,130 @@ export function buildInterior(roomId) {
   const interactables = [];
   const colliders = [];
 
+  // 0. 棠棠的梦幻娃娃屋 (4-Zone Fairytale Dollhouse!)
+  if (roomId === 'dollhouse') {
+    const shell = createRoomShell({ w: 16, d: 13, h: 5.0, floorColor: 0xffeef2, wallColor: 0xfff5f8, trimColor: 0xff8fab });
+    const root = shell.group;
+
+    // Big heart-pastel carpet in center
+    const rug = new THREE.Mesh(
+      new THREE.CircleGeometry(3.4, 32),
+      new THREE.MeshStandardMaterial({ color: 0xffccd5, roughness: 0.92 })
+    );
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0, 0.02, 0.3);
+    root.add(rug);
+
+    // Zone 1: Princess Canopy Bed (back-left)
+    const bed = new THREE.Group();
+    bed.position.set(-5.0, 0, -3.4);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.6, 3.4), new THREE.MeshStandardMaterial({ color: 0xffb3c1 }));
+    frame.position.y = 0.3;
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.4, 3.1), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    mattress.position.y = 0.72;
+    const quilt = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.42, 2.0), new THREE.MeshStandardMaterial({ color: 0xff758f }));
+    quilt.position.set(0, 0.75, 0.5);
+    // 4 Canopy posts + top veil
+    [-1.2, 1.2].forEach((px) => {
+      [-1.55, 1.55].forEach((pz) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8), new THREE.MeshStandardMaterial({ color: 0xfff8f0 }));
+        post.position.set(px, 1.7, pz);
+        bed.add(post);
+      });
+    });
+    const canopy = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.16, 3.3),
+      new THREE.MeshStandardMaterial({ color: 0xffccd5, transparent: true, opacity: 0.85 })
+    );
+    canopy.position.y = 3.1;
+    const bedLbl = createFloatingLabel('🛏️ 公主幔帐床 · 睡觉休息');
+    bedLbl.scale.set(3.2, 0.75, 1);
+    bedLbl.position.set(0, 3.75, 0);
+    bed.add(frame, mattress, quilt, canopy, bedLbl);
+    root.add(bed);
+
+    // Zone 2: Princess Vanity & Wardrobe (back-center)
+    const vanity = new THREE.Group();
+    vanity.position.set(0, 0, -5.0);
+    const vDesk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.0), new THREE.MeshStandardMaterial({ color: 0xfff0f5 }));
+    vDesk.position.y = 0.5;
+    const mirror = new THREE.Mesh(
+      new THREE.CircleGeometry(0.85, 20),
+      new THREE.MeshStandardMaterial({ color: 0xd8f3ff, metalness: 0.35, roughness: 0.15 })
+    );
+    mirror.position.set(0, 1.85, 0.45);
+    const vLbl = createFloatingLabel('👗 娃娃屋梳妆换装台');
+    vLbl.scale.set(3.1, 0.74, 1);
+    vLbl.position.set(0, 3.25, 0);
+    vanity.add(vDesk, mirror, vLbl);
+    root.add(vanity);
+
+    // Zone 3: Bubble Bath Tub (back-right!)
+    const bath = new THREE.Group();
+    bath.position.set(5.0, 0, -3.2);
+    const tub = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.95, 1.55),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 })
+    );
+    tub.position.y = 0.48;
+    const bubbleMat = new THREE.MeshStandardMaterial({ color: 0xe0f7ff, emissive: 0x90e0ef, emissiveIntensity: 0.2 });
+    for (let i = 0; i < 9; i++) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.22 + (i % 3) * 0.06, 10, 8), bubbleMat);
+      b.position.set(-0.85 + (i % 3) * 0.85, 1.0, -0.35 + Math.floor(i / 3) * 0.35);
+      bath.add(b);
+    }
+    const bathLbl = createFloatingLabel('🛁 梦幻泡泡浴缸（恢复体力！）');
+    bathLbl.scale.set(3.4, 0.76, 1);
+    bathLbl.position.set(0, 2.35, 0);
+    bath.add(tub, bathLbl);
+    root.add(bath);
+
+    // Zone 4: Plushie Tea Party Table + Giant 3D Teddy Bear (center-right) & Piano (front-left)
+    const teaParty = new THREE.Group();
+    teaParty.position.set(3.8, 0, 1.6);
+    const tbl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.9, 0.72, 18), new THREE.MeshStandardMaterial({ color: 0xffd6e0 }));
+    tbl.position.y = 0.36;
+    const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffd166 }));
+    teapot.position.y = 0.92;
+    // Cute 3D Teddy Bear sitting at table!
+    const bearMat = new THREE.MeshStandardMaterial({ color: 0xb08968, roughness: 0.9 });
+    const bearBody = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), bearMat);
+    bearBody.position.set(1.4, 0.45, 0);
+    const bearHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), bearMat);
+    bearHead.position.set(1.4, 0.98, 0);
+    const tpLbl = createFloatingLabel('🧸 玩偶茶话会（互动增繁荣！）');
+    tpLbl.scale.set(3.4, 0.76, 1);
+    tpLbl.position.set(0, 2.1, 0);
+    teaParty.add(tbl, teapot, bearBody, bearHead, tpLbl);
+    root.add(teaParty);
+
+    const piano = new THREE.Group();
+    piano.position.set(-4.8, 0, 1.8);
+    const pBody = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.05, 1.25), new THREE.MeshStandardMaterial({ color: 0xfff0f5, roughness: 0.25 }));
+    pBody.position.y = 0.72;
+    const keys = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.1, 0.38), new THREE.MeshStandardMaterial({ color: 0x2b2d42 }));
+    keys.position.set(0, 0.84, 0.65);
+    const pLbl = createFloatingLabel('🎹 粉色公主钢琴');
+    pLbl.scale.set(2.8, 0.7, 1);
+    pLbl.position.set(0, 2.05, 0);
+    piano.add(pBody, keys, pLbl);
+    root.add(piano);
+
+    colliders.push(
+      { minX: -6.5, maxX: -3.5, minZ: -5.3, maxZ: -1.5 },
+      { minX: 3.5, maxX: 6.5, minZ: -4.2, maxZ: -2.2 }
+    );
+    interactables.push(
+      { id: 'dh_bed', type: 'action', action: 'sleep', x: -3.0, z: -2.5, radius: 2.5, label: '在公主幔帐床睡觉进入下一天' },
+      { id: 'dh_vanity', type: 'action', action: 'wardrobe', x: 0, z: -3.5, radius: 2.5, label: '在娃娃屋梳妆台换装（8套裙装）' },
+      { id: 'dh_bath', type: 'action', action: 'bubble_bath', x: 4.5, z: -1.6, radius: 2.5, label: '泡个香喷喷的 🛁 梦幻泡泡浴（+50体力！）' },
+      { id: 'dh_tea', type: 'action', action: 'dollhouse_tea', x: 3.2, z: 1.6, radius: 2.6, label: '举办 🧸 玩偶茶话会（获经验与繁荣度！）' },
+      { id: 'dh_piano', type: 'action', action: 'piano', x: -3.6, z: 2.3, radius: 2.3, label: '弹奏 🎹 粉色公主钢琴' },
+      { id: 'exit_room', type: 'exit', x: 0, z: 5.3, radius: 2.3, label: '走出棠棠的梦幻娃娃屋' }
+    );
+    return { root, bounds: shell.bounds, colliders, interactables, spawn: { x: 0, z: 3.6 } };
+  }
+
   // 1. 棠棠的小屋
   if (roomId === 'home') {
     const shell = createRoomShell({ floorColor: 0xe6ccb2, wallColor: 0xfff5eb, trimColor: 0xb08968 });

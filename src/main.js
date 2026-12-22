@@ -39,13 +39,33 @@ const engine = new TownEngine(container, gameState, {
     sound.playHarvest();
     engine.boardVehicle(vehicleId, false);
   },
+  onFerrisRideRequest() {
+    const cost = 25;
+    if (gameState.state.coins < cost) {
+      ui?.showToast(`乘坐湖畔摩天轮需要 🪙 ${cost} 金币哦！先去收获农田或完成订单吧 🎡`);
+      return;
+    }
+    gameState.state.coins -= cost;
+    gameState.restoreStamina(35);
+    gameState.state.prosperity += 3;
+    gameState.addXp(35);
+    sound.playLevelUp();
+    ui?.showToast(`🎡 购票成功（-🪙${cost}）！欢迎乘坐湖畔摩天轮，高空俯瞰浪漫小镇！（体力+35 · 繁荣+3）`, 'gold');
+    engine.startFerrisRide();
+  },
   onVehicleChange(vehicleDef) {
     ui?.updateVehicleHUD(vehicleDef);
     if (vehicleDef) {
       if (vehicleDef.type === 'air') {
         ui?.showToast('🚁 已登上梦想观光直升机！按住 Space 升空俯瞰全镇，按 E/G 随时自由降落！', 'gold');
+      } else if (vehicleDef.type === 'rail') {
+        ui?.showToast('🚂 已登上蒸汽观光小火车！W/S 前进倒车 · A/D 或点【切换岔道】可开出小镇看大海！', 'gold');
+      } else if (vehicleDef.type === 'crane') {
+        ui?.showToast('🏗️ 已登上工地塔吊！A/D 旋转吊臂 · W/S 滑动小车 · Space/Shift 升降吊钩 · H 吊装赚金币与红砖！', 'gold');
+      } else if (vehicleDef.type === 'ferris') {
+        ui?.showToast('🎡 摩天轮缓缓升空！右键拖拽自由欣赏 360° 小镇风光，按 H 拍照、按 E 下车！', 'gold');
       } else {
-        ui?.showToast(`已驾驶 ${vehicleDef.emoji} ${vehicleDef.name}！WASD 驾驶 · H 鸣笛/警灯 · E 下车`, 'success');
+        ui?.showToast(`已驾驶 ${vehicleDef.emoji} ${vehicleDef.name}！WASD 驾驶 · H 鸣笛/作业 · E 下车`, 'success');
       }
     }
   },
@@ -56,6 +76,7 @@ const engine = new TownEngine(container, gameState, {
     ui?.showToast(msg, 'success');
   },
   onVehicleHorn(vehicleDef, sirenOn) {
+    const now = performance.now();
     if (vehicleDef.id === 'bicycle') {
       sound.playBell();
       ui?.showToast('🚲 叮铃铃——！路人纷纷向棠棠招手！');
@@ -64,7 +85,6 @@ const engine = new TownEngine(container, gameState, {
       ui?.showToast(sirenOn ? '🚓 警灯爆闪已开启！小镇安全巡逻中！' : '🚓 警灯已关闭', 'success');
     } else if (vehicleDef.id === 'bus') {
       sound.playHorn();
-      const now = performance.now();
       if (now - lastBusTipTime > 8000) {
         lastBusTipTime = now;
         gameState.state.coins += 18;
@@ -72,6 +92,56 @@ const engine = new TownEngine(container, gameState, {
         ui?.showToast('🚌 观光巴士鸣笛揽客成功！收到乘客车费 +🪙18！', 'gold');
       } else {
         ui?.showToast('🚌 嘟嘟——！阳光观光巴士经过广场！');
+      }
+    } else if (vehicleDef.type === 'rail') {
+      sound.playTrainWhistle();
+      ui?.showToast('🚂 呜——呜——！蒸汽小火车拉响汽笛，穿过小镇与跨海大桥！', 'gold');
+    } else if (vehicleDef.type === 'ferris') {
+      sound.playHarvest();
+      ui?.showToast('📸 咔嚓！在高空摩天轮拍下了一张绝美小镇全景明信片！', 'gold');
+    } else if (vehicleDef.type === 'crane') {
+      sound.playConstructionWork();
+      if (now - lastBusTipTime > 4000) {
+        lastBusTipTime = now;
+        gameState.state.coins += 45;
+        gameState.state.materials.bricks = (gameState.state.materials.bricks || 0) + 1;
+        gameState.addXp(25);
+        ui?.showToast('🏗️ 塔吊精准吊装建材完成！奖励 +🪙45 · +🧱1红砖 · +⭐25！', 'gold');
+      } else {
+        ui?.showToast('🏗️ 塔吊吊钩稳稳悬停作业中！');
+      }
+    } else if (vehicleDef.id === 'excavator') {
+      sound.playConstructionWork();
+      if (now - lastBusTipTime > 4000) {
+        lastBusTipTime = now;
+        gameState.state.coins += 35;
+        gameState.state.materials.bricks = (gameState.state.materials.bricks || 0) + 1;
+        gameState.addXp(18);
+        ui?.showToast('🚜 挖掘机挥舞液压铲斗挖出建材！奖励 +🪙35 · +🧱1红砖！', 'gold');
+      } else {
+        ui?.showToast('🚜 挖掘机液压臂挥舞作业中！');
+      }
+    } else if (vehicleDef.id === 'dumptruck') {
+      sound.playConstructionWork();
+      if (now - lastBusTipTime > 4000) {
+        lastBusTipTime = now;
+        gameState.state.coins += 40;
+        gameState.state.materials.planks = (gameState.state.materials.planks || 0) + 1;
+        gameState.addXp(20);
+        ui?.showToast('🚚 翻斗卡车升斗卸下整车建材！奖励 +🪙40 · +🪵1木板！', 'gold');
+      } else {
+        ui?.showToast('🚚 翻斗卡车液压翻斗举升中！');
+      }
+    } else if (vehicleDef.id === 'roller') {
+      sound.playHorn();
+      if (now - lastBusTipTime > 4000) {
+        lastBusTipTime = now;
+        gameState.state.coins += 28;
+        gameState.state.prosperity += 1;
+        gameState.addXp(15);
+        ui?.showToast('🚧 压路机把工地道路压得平平整整！奖励 +🪙28 · +🌸1繁荣度！', 'gold');
+      } else {
+        ui?.showToast('🚧 压路机大钢轮滚压作业中！');
       }
     } else if (vehicleDef.type === 'air') {
       sound.playBell();
@@ -255,7 +325,18 @@ const engine = new TownEngine(container, gameState, {
     else if (action === 'wardrobe') ui.openWardrobeModal();
     else if (action === 'bake') ui.openBakeModal();
     else if (action === 'sleep') ui.openSleepModal();
-    else if (action === 'piano') ui.openPianoModal();
+    else if (action === 'bubble_bath') {
+      sound.playWater();
+      gameState.restoreStamina(50);
+      gameState.addXp(18);
+      ui.showToast('🛁 在玫瑰泡泡浴缸舒舒服服泡了个热水澡！体力 +50⚡ · ⭐+18', 'gold');
+    } else if (action === 'dollhouse_tea') {
+      sound.playHarvest();
+      gameState.restoreStamina(20);
+      gameState.state.prosperity += 4;
+      gameState.addXp(30);
+      ui.showToast('🧸 和泰迪熊与草莓小兔举办了甜蜜下午茶派对！体力+20 · 繁荣+4 · ⭐+30', 'gold');
+    } else if (action === 'piano') ui.openPianoModal();
     else if (action === 'mystery_box') ui.openMysteryBoxModal();
     else if (action === 'memory_game') ui.openMemoryGameModal();
     else if (action === 'trivia_game') ui.openTriviaModal();

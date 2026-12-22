@@ -99,6 +99,19 @@ class SoundManager {
     this.playTone(660, 0.18, 'triangle', 0.1, 0);
     this.playTone(880, 0.22, 'triangle', 0.1, 0.16);
   }
+
+  playTrainWhistle() {
+    this.playTone(330, 0.38, 'triangle', 0.12, 0);
+    this.playTone(415.3, 0.38, 'triangle', 0.11, 0);
+    this.playTone(330, 0.45, 'triangle', 0.12, 0.44);
+    this.playTone(415.3, 0.45, 'triangle', 0.11, 0.44);
+  }
+
+  playConstructionWork() {
+    this.playTone(210, 0.14, 'sawtooth', 0.08, 0);
+    this.playTone(280, 0.16, 'triangle', 0.1, 0.12);
+    this.playTone(523.25, 0.14, 'sine', 0.1, 0.25);
+  }
 }
 
 export const sound = new SoundManager();

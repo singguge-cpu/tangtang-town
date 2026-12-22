@@ -410,6 +410,25 @@ function createTownshipBuilding(def, textures, windowMaterials) {
       pillar.castShadow = true;
       group.add(pillar);
     });
+  } else if (def.style === 'dollhouse') {
+    // Fairytale pink princess turret + golden crown topper!
+    const turret = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.05, 2.4, 14),
+      new THREE.MeshStandardMaterial({ color: 0xffe5ec, roughness: 0.6 })
+    );
+    turret.position.set(-w * 0.28, roofTopY + 0.7, 0);
+    turret.castShadow = true;
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(1.25, 2.1, 14),
+      new THREE.MeshStandardMaterial({ color: 0xff5c8a, roughness: 0.45 })
+    );
+    cone.position.set(-w * 0.28, roofTopY + 2.9, 0);
+    const crown = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.45, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb703, emissiveIntensity: 0.55 })
+    );
+    crown.position.set(-w * 0.28, roofTopY + 4.2, 0);
+    group.add(turret, cone, crown);
   }
 
   // Glowing golden welcome mat
@@ -1339,9 +1358,330 @@ export function buildTownWorld(state) {
     gondolas.forEach((g) => (g.rotation.z = -wheelHub.rotation.z));
   });
 
-  // === 15. 5 PARKED INTERACTIVE 3D VEHICLES ===
+  // Ferris Wheel Ride Ticket Booth!
+  const ticketBooth = new THREE.Mesh(
+    new THREE.BoxGeometry(1.6, 2.1, 1.4),
+    new THREE.MeshStandardMaterial({ color: 0xff758f, roughness: 0.55 })
+  );
+  ticketBooth.position.set(34, 1.05, 34.5);
+  ticketBooth.castShadow = true;
+  root.add(ticketBooth);
+  interactables.push({
+    id: 'ferris_ride',
+    type: 'ferris_ride',
+    x: 34,
+    z: 36.2,
+    radius: 3.0,
+    label: '购票乘坐 🎡 湖畔浪漫摩天轮（🪙25 · 高空俯瞰全镇！）',
+  });
+  const ferrisRideData = { ferris, wheelHub, gondolas };
+
+  // === 14B. PERIMETER & OUT-OF-TOWN SCENIC RAILWAY + DRIVEABLE STEAM TRAIN ===
+  const loopCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(0, 0.15, -46),
+      new THREE.Vector3(34, 0.15, -42),
+      new THREE.Vector3(49, 0.15, -12),
+      new THREE.Vector3(49, 0.15, 22),
+      new THREE.Vector3(36, 0.15, 48),
+      new THREE.Vector3(0, 0.15, 52),
+      new THREE.Vector3(-36, 0.15, 48),
+      new THREE.Vector3(-50, 0.15, 18),
+      new THREE.Vector3(-49, 0.15, -18),
+      new THREE.Vector3(-34, 0.15, -42),
+    ],
+    true
+  );
+
+  // Out-of-Town Scenic Ocean & Mountain Viaduct Excursion Loop!
+  const excursionCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(0, 0.15, -46),
+      new THREE.Vector3(24, 0.35, -56),
+      new THREE.Vector3(46, 0.85, -80),
+      new THREE.Vector3(28, 1.15, -106),
+      new THREE.Vector3(0, 1.2, -112),
+      new THREE.Vector3(-28, 1.15, -106),
+      new THREE.Vector3(-46, 0.85, -80),
+      new THREE.Vector3(-24, 0.35, -56),
+    ],
+    true
+  );
+
+  const buildTrackCurve = (curve, samples, isBridge = false) => {
+    const tGroup = new THREE.Group();
+    const tieM = new THREE.MeshStandardMaterial({ color: 0x6f4e37, roughness: 0.9 });
+    const railM = new THREE.MeshStandardMaterial({ color: 0x495057, metalness: 0.55, roughness: 0.35 });
+    const pierM = new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.85 });
+
+    for (let i = 0; i < samples; i++) {
+      const u = i / samples;
+      const pt = curve.getPointAt(u);
+      const tan = curve.getTangentAt(u);
+      const yaw = Math.atan2(tan.x, tan.z);
+
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 0.42), tieM);
+      tie.position.copy(pt);
+      tie.rotation.y = yaw;
+      tGroup.add(tie);
+
+      if (isBridge && i % 4 === 0 && pt.z < -58) {
+        const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 2.4, 8), pierM);
+        pier.position.set(pt.x, pt.y - 1.2, pt.z);
+        tGroup.add(pier);
+      }
+    }
+    // Dual continuous steel rails
+    [-0.78, 0.78].forEach((offset) => {
+      const pts = [];
+      for (let i = 0; i <= samples; i++) {
+        const u = (i % samples) / samples;
+        const pt = curve.getPointAt(u);
+        const tan = curve.getTangentAt(u).normalize();
+        const right = new THREE.Vector3(-tan.z, 0, tan.x);
+        pts.push(pt.clone().addScaledVector(right, offset).add(new THREE.Vector3(0, 0.12, 0)));
+      }
+      const railCurve = new THREE.CatmullRomCurve3(pts, true);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(railCurve, samples * 2, 0.08, 6, true), railM);
+      tGroup.add(tube);
+    });
+    return tGroup;
+  };
+
+  root.add(buildTrackCurve(loopCurve, 120, false));
+  root.add(buildTrackCurve(excursionCurve, 95, true));
+
+  // Driveable Multi-Car Scenic Steam Train (Locomotive + 3 Passenger/Cargo Cars!)
+  const driveTrainCars = [];
+  for (let i = 0; i < 4; i++) {
+    const carG = new THREE.Group();
+    if (i === 0) {
+      const boiler = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.82, 0.82, 3.0, 14),
+        new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.4 })
+      );
+      boiler.rotation.x = Math.PI / 2;
+      boiler.position.set(0, 1.15, 0.6);
+      boiler.castShadow = true;
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 2.25, 1.85),
+        new THREE.MeshStandardMaterial({ color: 0xffd166 })
+      );
+      cab.position.set(0, 1.48, -1.2);
+      cab.castShadow = true;
+      const stack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.18, 0.95, 10),
+        new THREE.MeshStandardMaterial({ color: 0x2b2d42 })
+      );
+      stack.position.set(0, 2.18, 1.55);
+      const lamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffd166, emissiveIntensity: 0.9 })
+      );
+      lamp.position.set(0, 1.2, 2.15);
+      const tLbl = createFloatingLabel('🚂 驾驶观光小火车（环镇/出镇）', '#fff3e6', '#9b1d20');
+      tLbl.scale.set(4.2, 0.85, 1);
+      tLbl.position.set(0, 3.55, 0);
+      carG.add(boiler, cab, stack, lamp, tLbl);
+      carG.userData.label = tLbl;
+    } else {
+      const colors = [0x4ea8de, 0x52b788, 0xff758f];
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 1.55, 3.1),
+        new THREE.MeshStandardMaterial({ color: colors[(i - 1) % 3], roughness: 0.55 })
+      );
+      body.position.y = 1.15;
+      body.castShadow = true;
+      const roofC = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 0.2, 3.25),
+        new THREE.MeshStandardMaterial({ color: 0xfff8f0 })
+      );
+      roofC.position.y = 2.0;
+      carG.add(body, roofC);
+    }
+    root.add(carG);
+    driveTrainCars.push(carG);
+  }
+
+  const scenicTrain = {
+    cars: driveTrainCars,
+    loopCurve,
+    excursionCurve,
+    route: 'loop', // 'loop' | 'excursion'
+    u: 0.0,
+    speed: 0,
+    isPiloted: false,
+    interactable: {
+      id: 'vehicle_train',
+      type: 'vehicle',
+      vehicleId: 'train',
+      x: 0,
+      z: -46,
+      radius: 4.0,
+      label: '登上 🚂 梦想观光小火车亲自驾驶（可环镇/驶出小镇！）',
+    },
+  };
+  interactables.push(scenicTrain.interactable);
+
+  // Position scenic train cars along active curve helper
+  function updateScenicTrainVisual() {
+    const curve = scenicTrain.route === 'excursion' ? excursionCurve : loopCurve;
+    const totalLen = curve.getLength();
+    const carSpacingU = 4.4 / totalLen;
+    driveTrainCars.forEach((car, idx) => {
+      const cu = ((scenicTrain.u - idx * carSpacingU) % 1 + 1) % 1;
+      const pt = curve.getPointAt(cu);
+      const tan = curve.getTangentAt(cu);
+      car.position.copy(pt);
+      car.rotation.y = Math.atan2(tan.x, tan.z);
+    });
+    const headPos = driveTrainCars[0].position;
+    scenicTrain.interactable.x = headPos.x;
+    scenicTrain.interactable.z = headPos.z;
+  }
+  updateScenicTrainVisual();
+
+  // === 14C. INTERACTIVE CONSTRUCTION SITE & TOWER CRANE (梦想建筑工地!) ===
+  const siteGroup = new THREE.Group();
+  const siteCenter = { x: -37, z: 22 };
+  siteGroup.position.set(siteCenter.x, 0, siteCenter.z);
+
+  // Gravel construction pad
+  const sitePad = new THREE.Mesh(
+    new THREE.PlaneGeometry(17, 22),
+    new THREE.MeshStandardMaterial({ color: 0xd4b483, roughness: 0.98 })
+  );
+  sitePad.rotation.x = -Math.PI / 2;
+  sitePad.position.y = 0.03;
+  sitePad.receiveShadow = true;
+  siteGroup.add(sitePad);
+
+  const siteLabel = createFloatingLabel('🏗️ 梦想建筑工地 · 塔吊与工程车', '#fff8d6', '#7c4700');
+  siteLabel.scale.set(4.8, 1.0, 1);
+  siteLabel.position.set(0, 4.6, -9.5);
+  siteGroup.add(siteLabel);
+
+  // Red/white traffic cones & stacked brick pallets
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.5 });
+  [
+    [-7.5, -9.5],
+    [7.5, -9.5],
+    [-7.5, 9.5],
+    [7.5, 9.5],
+    [0, -9.5],
+  ].forEach(([cx, cz]) => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 10), coneMat);
+    cone.position.set(cx, 0.36, cz);
+    cone.castShadow = true;
+    siteGroup.add(cone);
+  });
+
+  // Stacked Red Bricks + Steel Girders + Under-construction building frame
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0xc1493b, roughness: 0.85 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x6c757d, metalness: 0.55, roughness: 0.4 });
+  const bricksStack = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 1.6), brickMat);
+  bricksStack.position.set(4.5, 0.55, -5.5);
+  bricksStack.castShadow = true;
+  siteGroup.add(bricksStack);
+
+  // Under-construction steel frame building
+  const frameX = -3.8;
+  const frameZ = 5.5;
+  [-2.2, 2.2].forEach((fx) => {
+    [-2.2, 2.2].forEach((fz) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.26, 6.2, 0.26), steelMat);
+      col.position.set(frameX + fx, 3.1, frameZ + fz);
+      col.castShadow = true;
+      siteGroup.add(col);
+    });
+  });
+  [3.0, 6.0].forEach((fy) => {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.24, 4.8), new THREE.MeshStandardMaterial({ color: 0xc9c5ba }));
+    slab.position.set(frameX, fy, frameZ);
+    siteGroup.add(slab);
+  });
+
+  // === TOWERING YELLOW 3D TOWER CRANE (Interactive!) ===
+  const cranePos = { x: siteCenter.x - 4.2, z: siteCenter.z - 5.2 };
+  const craneRoot = new THREE.Group();
+  craneRoot.position.set(cranePos.x, 0, cranePos.z);
+
+  const craneYellow = new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.4, metalness: 0.2 });
+  const craneBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.8, 2.8), new THREE.MeshStandardMaterial({ color: 0x6c757d }));
+  craneBase.position.y = 0.4;
+  const mast = new THREE.Mesh(new THREE.BoxGeometry(1.15, 16.5, 1.15), craneYellow);
+  mast.position.y = 8.65;
+  mast.castShadow = true;
+  craneRoot.add(craneBase, mast);
+
+  const jibPivot = new THREE.Group();
+  jibPivot.position.set(0, 16.8, 0);
+
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.8, 1.9), craneYellow);
+  cab.position.set(0, 0.2, 0.6);
+  const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.2), new THREE.MeshStandardMaterial({ color: 0x90e0ef, roughness: 0.2 }));
+  cabGlass.position.set(0, 0.35, 1.56);
+
+  // Horizontal Jib Arm & Counterweight
+  const jibArm = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 16.5), craneYellow);
+  jibArm.position.set(0, 0.9, 5.2);
+  jibArm.castShadow = true;
+  const counterWeight = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.3, 2.2), new THREE.MeshStandardMaterial({ color: 0x495057 }));
+  counterWeight.position.set(0, 0.8, -3.2);
+  const apex = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.6, 4), craneYellow);
+  apex.position.set(0, 2.6, 0);
+  apex.rotation.y = Math.PI / 4;
+
+  // Moving Trolley + Telescoping Cable + Cargo Hook!
+  const trolley = new THREE.Group();
+  trolley.position.set(0, 0.35, 8.0);
+  const trolleyBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 1.1), new THREE.MeshStandardMaterial({ color: 0x2b2d42 }));
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+  cable.position.y = -3.5;
+  cable.scale.y = 7.0;
+  const hookGroup = new THREE.Group();
+  hookGroup.position.y = -7.0;
+  const hookBlock = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), craneYellow);
+  const cargoBeam = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.42, 0.55), brickMat);
+  cargoBeam.position.y = -0.65;
+  cargoBeam.castShadow = true;
+  hookGroup.add(hookBlock, cargoBeam);
+  trolley.add(trolleyBox, cable, hookGroup);
+
+  jibPivot.add(cab, cabGlass, jibArm, counterWeight, apex, trolley);
+  craneRoot.add(jibPivot);
+
+  const craneLbl = createFloatingLabel('🏗️ 操控巨型塔吊', '#fff3cc', '#7c4700');
+  craneLbl.scale.set(3.4, 0.8, 1);
+  craneLbl.position.set(0, 3.6, 0);
+  craneRoot.add(craneLbl);
+
+  root.add(siteGroup, craneRoot);
+  colliders.push({ minX: cranePos.x - 1.5, maxX: cranePos.x + 1.5, minZ: cranePos.z - 1.5, maxZ: cranePos.z + 1.5 });
+  interactables.push({
+    id: 'tower_crane',
+    type: 'crane',
+    x: cranePos.x + 2.4,
+    z: cranePos.z + 2.0,
+    radius: 3.2,
+    label: '登上并操控 🏗️ 巨型建筑塔吊（吊装建材赚金币与红砖！）',
+  });
+
+  const towerCrane = {
+    root: craneRoot,
+    jibPivot,
+    trolley,
+    cable,
+    hookGroup,
+    yaw: 0.4,
+    trolleyZ: 8.0,
+    cableLen: 7.0,
+  };
+
+  // === 15. PARKED INTERACTIVE 3D VEHICLES (7 ground/air vehicles — train is handled separately!) ===
   const vehicles = {};
   Object.values(VEHICLE_DEFS).forEach((vDef) => {
+    if (vDef.id === 'train') return;
     const vObj = createVehicleMesh(vDef.id);
     vObj.group.position.set(vDef.spawn.x, 0, vDef.spawn.z);
     vObj.group.rotation.y = vDef.id === 'helicopter' ? 0.4 : Math.PI / 2;
@@ -1359,7 +1699,7 @@ export function buildTownWorld(state) {
       vehicleId: vDef.id,
       x: vDef.spawn.x,
       z: vDef.spawn.z,
-      radius: 3.1,
+      radius: 3.2,
       label: vDef.type === 'air' ? `登上 ${vDef.emoji} ${vDef.name} 升空驾驶！` : `乘坐并驾驶 ${vDef.emoji} ${vDef.name}`,
     };
     interactables.push(inter);
@@ -1369,6 +1709,7 @@ export function buildTownWorld(state) {
       interactable: inter,
       sirenOn: false,
       isPiloted: false,
+      actionAnim: 0,
     };
   });
 
@@ -1514,6 +1855,10 @@ export function buildTownWorld(state) {
     colliders,
     interactables,
     vehicles,
+    scenicTrain,
+    updateScenicTrainVisual,
+    ferrisRideData,
+    towerCrane,
     skyRings,
     syncWithState,
     setLampGlow,

@@ -101,7 +101,7 @@ export function createDefaultState() {
     selectedSeed: 'wheat',
     outfit: 'strawberry',
     ownedOutfits: ['strawberry'],
-    ownedVehicles: ['bicycle', 'car', 'helicopter'],
+    ownedVehicles: ['bicycle', 'car', 'helicopter', 'train', 'excavator', 'dumptruck', 'roller'],
     activePet: 'orange_cat',
     ownedPets: ['none', 'orange_cat'],
     weatherMode: 'auto', // 'auto' | 'sunny' | 'sakura' | 'sunset' | 'night'
@@ -241,7 +241,9 @@ class GameStateManager {
         stats: { ...base.stats, ...(parsed.stats || {}) },
         booksRead: Array.isArray(parsed.booksRead) ? parsed.booksRead : [],
         roomsVisited: Array.isArray(parsed.roomsVisited) ? parsed.roomsVisited : [],
-        ownedVehicles: Array.isArray(parsed.ownedVehicles) ? parsed.ownedVehicles : base.ownedVehicles,
+        ownedVehicles: Array.isArray(parsed.ownedVehicles)
+          ? Array.from(new Set([...parsed.ownedVehicles, 'train', 'excavator', 'dumptruck', 'roller']))
+          : base.ownedVehicles,
         ownedPets: Array.isArray(parsed.ownedPets) ? parsed.ownedPets : base.ownedPets,
         openedChests: Array.isArray(parsed.openedChests) ? parsed.openedChests : [],
         craftQueue: Array.isArray(parsed.craftQueue) ? parsed.craftQueue : [],

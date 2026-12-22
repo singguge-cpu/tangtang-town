@@ -62,8 +62,10 @@ export class TownEngine {
     this.petObj = null;
     this.setPet(this.gameState.state.activePet);
 
-    // Active Vehicle state
-    this.activeVehicleId = null;
+    // Active Vehicle / Ride / Crane state
+    this.activeVehicleId = null; // ground/air vehicle id OR 'train'
+    this.ridingFerris = false;
+    this.operatingCrane = false;
     this.vehicleSpeed = 0;
     this.vehicleAlt = 0;
     this.autoLanding = false;
@@ -153,12 +155,32 @@ export class TownEngine {
       setTimeout(() => this.boardVehicle(vehicleId, true), 520);
       return;
     }
-    const v = this.townWorld.vehicles[vehicleId];
-    if (!v) return;
 
-    if (this.activeVehicleId && this.activeVehicleId !== vehicleId) {
+    if (this.ridingFerris || this.operatingCrane || (this.activeVehicleId && this.activeVehicleId !== vehicleId)) {
       this.exitVehicle(true);
     }
+
+    if (vehicleId === 'train') {
+      const tr = this.townWorld.scenicTrain;
+      tr.isPiloted = true;
+      tr.speed = 0;
+      if (tr.cars[0].userData.label) tr.cars[0].userData.label.visible = false;
+      this.activeVehicleId = 'train';
+      this.walkTarget = null;
+      this.targetMarker.visible = false;
+      this.cameraDistance = 24;
+      this.cameraPitch = 0.62;
+      this.callbacks.onVehicleChange?.({
+        id: 'train',
+        name: tr.route === 'excursion' ? '蒸汽火车 · 出镇跨海线' : '蒸汽火车 · 环镇观光线',
+        emoji: '🚂',
+        type: 'rail',
+      });
+      return;
+    }
+
+    const v = this.townWorld.vehicles[vehicleId];
+    if (!v) return;
 
     if (teleportToPlayer) {
       const px = this.tangtang.group.position.x;
@@ -188,12 +210,104 @@ export class TownEngine {
     this.callbacks.onVehicleChange?.(v.def);
   }
 
+  switchTrainRoute() {
+    if (this.activeVehicleId !== 'train') return;
+    const tr = this.townWorld.scenicTrain;
+    tr.route = tr.route === 'loop' ? 'excursion' : 'loop';
+    tr.u = 0.0; // Smoothly switch at the North Station junction!
+    this.townWorld.updateScenicTrainVisual();
+    this.callbacks.onVehicleChange?.({
+      id: 'train',
+      name: tr.route === 'excursion' ? '蒸汽火车 · 出镇跨海线' : '蒸汽火车 · 环镇观光线',
+      emoji: '🚂',
+      type: 'rail',
+    });
+    this.callbacks.onVehicleToast?.(
+      tr.route === 'excursion'
+        ? '🚂 已切换至【驶出小镇 · 跨海森林大桥专线】！按 W 加速出镇看海景吧！'
+        : '🚂 已切换至【环绕小镇观光环线】！按 W 绕着小镇兜风！'
+    );
+  }
+
+  startFerrisRide() {
+    if (this.currentLocation !== 'outdoor') return;
+    if (this.activeVehicleId || this.operatingCrane) this.exitVehicle(true);
+    this.ridingFerris = true;
+    this.walkTarget = null;
+    this.targetMarker.visible = false;
+    this.cameraDistance = 18;
+    this.cameraPitch = 0.42;
+    this.callbacks.onVehicleChange?.({
+      id: 'ferris',
+      name: '湖畔浪漫摩天轮观景中',
+      emoji: '🎡',
+      type: 'ferris',
+    });
+  }
+
+  startCraneMode() {
+    if (this.currentLocation !== 'outdoor') return;
+    if (this.activeVehicleId || this.ridingFerris) this.exitVehicle(true);
+    this.operatingCrane = true;
+    this.walkTarget = null;
+    this.targetMarker.visible = false;
+    this.cameraDistance = 28;
+    this.cameraPitch = 0.62;
+    this.callbacks.onVehicleChange?.({
+      id: 'crane',
+      name: '巨型建筑塔吊操控中',
+      emoji: '🏗️',
+      type: 'crane',
+    });
+  }
+
   exitVehicle(instant = false) {
+    if (this.ridingFerris) {
+      this.ridingFerris = false;
+      this.tangtang.group.position.set(34, 0, 36.5);
+      this.tangtang.group.rotation.set(0, 0, 0);
+      this.cameraDistance = 17.5;
+      this.cameraPitch = 0.68;
+      this.callbacks.onVehicleChange?.(null);
+      return;
+    }
+
+    if (this.operatingCrane) {
+      this.operatingCrane = false;
+      const cp = this.townWorld.towerCrane.root.position;
+      this.tangtang.group.position.set(cp.x + 2.6, 0, cp.z + 2.4);
+      this.tangtang.group.rotation.set(0, 0, 0);
+      this.cameraDistance = 17.5;
+      this.cameraPitch = 0.68;
+      this.callbacks.onVehicleChange?.(null);
+      return;
+    }
+
     if (!this.activeVehicleId) return;
+
+    if (this.activeVehicleId === 'train') {
+      const tr = this.townWorld.scenicTrain;
+      tr.isPiloted = false;
+      tr.speed = 0;
+      if (tr.cars[0].userData.label) tr.cars[0].userData.label.visible = true;
+      const head = tr.cars[0].position;
+      // If out of town on ocean viaduct, safely return Tangtang to North Station platform!
+      if (Math.hypot(head.x, head.z) > 54) {
+        this.tangtang.group.position.set(0, 0, -42.5);
+      } else {
+        this.tangtang.group.position.set(head.x * 0.9, 0, head.z * 0.9);
+      }
+      this.tangtang.group.rotation.set(0, 0, 0);
+      this.activeVehicleId = null;
+      this.cameraDistance = 17.5;
+      this.cameraPitch = 0.68;
+      this.callbacks.onVehicleChange?.(null);
+      return;
+    }
+
     const v = this.townWorld.vehicles[this.activeVehicleId];
     if (!v) return;
 
-    // If helicopter is in mid-air, initiate smooth auto-landing first!
     if (!instant && v.def.type === 'air' && this.vehicleAlt > 0.35) {
       this.autoLanding = true;
       this.callbacks.onVehicleToast?.('🛬 正在平稳降落中，请稍候...');
@@ -208,7 +322,6 @@ export class TownEngine {
     v.interactable.x = v.group.position.x;
     v.interactable.z = v.group.position.z;
 
-    // Place Tangtang safely next to the vehicle
     let exitX = v.group.position.x + 2.2;
     let exitZ = v.group.position.z;
     if (this.isBlocked(exitX, exitZ)) {
@@ -231,11 +344,31 @@ export class TownEngine {
   }
 
   triggerVehicleHorn() {
+    if (this.operatingCrane) {
+      const hookWorld = new THREE.Vector3();
+      this.townWorld.towerCrane.hookGroup.getWorldPosition(hookWorld);
+      this.spawnParticles(hookWorld.x, hookWorld.y, hookWorld.z, 0xffd166, 20);
+      this.callbacks.onVehicleHorn?.({ id: 'crane', name: '巨型建筑塔吊', emoji: '🏗️', type: 'crane' }, false);
+      return;
+    }
+    if (this.ridingFerris) {
+      this.callbacks.onVehicleHorn?.({ id: 'ferris', name: '湖畔摩天轮', emoji: '🎡', type: 'ferris' }, false);
+      return;
+    }
+    if (this.activeVehicleId === 'train') {
+      const head = this.townWorld.scenicTrain.cars[0].position;
+      this.spawnParticles(head.x, head.y + 2.7, head.z, 0xffffff, 18);
+      this.callbacks.onVehicleHorn?.({ id: 'train', name: '梦想观光蒸汽小火车', emoji: '🚂', type: 'rail' }, false);
+      return;
+    }
     if (!this.activeVehicleId) return;
     const v = this.townWorld.vehicles[this.activeVehicleId];
     if (!v) return;
     if (v.def.id === 'police') {
       v.sirenOn = !v.sirenOn;
+    } else if (v.def.id === 'excavator' || v.def.id === 'dumptruck') {
+      v.actionAnim = 1.4;
+      this.spawnParticles(v.group.position.x, 1.2, v.group.position.z, 0xd4a373, 18);
     }
     this.callbacks.onVehicleHorn?.(v.def, v.sirenOn);
   }
@@ -261,13 +394,16 @@ export class TownEngine {
         return;
       }
 
-      if (this.activeVehicleId) {
+      if (this.activeVehicleId || this.ridingFerris || this.operatingCrane) {
         if (code === 'KeyE' || code === 'KeyG') {
           e.preventDefault();
           this.exitVehicle();
         } else if (code === 'KeyH') {
           e.preventDefault();
           this.triggerVehicleHorn();
+        } else if (this.activeVehicleId === 'train' && (code === 'KeyA' || code === 'KeyD' || code === 'ArrowLeft' || code === 'ArrowRight')) {
+          e.preventDefault();
+          this.switchTrainRoute();
         }
         return;
       }
@@ -294,7 +430,7 @@ export class TownEngine {
         this.lastPointer = { x: e.clientX, y: e.clientY };
         return;
       }
-      if (e.button === 0 && !this.activeVehicleId) {
+      if (e.button === 0 && !this.activeVehicleId && !this.ridingFerris && !this.operatingCrane) {
         this.handleGroundClick(e);
       }
     });
@@ -379,7 +515,7 @@ export class TownEngine {
   }
 
   enterBuilding(buildingId) {
-    if (this.activeVehicleId) this.exitVehicle(true);
+    if (this.activeVehicleId || this.ridingFerris || this.operatingCrane) this.exitVehicle(true);
     const def = BUILDINGS[buildingId];
     if (!def) return;
     this.callbacks.onTransition(`正在进入 ${def.emoji} ${def.name}...`, () => {
@@ -434,7 +570,7 @@ export class TownEngine {
   }
 
   teleportOutdoor(x, z, label) {
-    if (this.activeVehicleId) this.exitVehicle(true);
+    if (this.activeVehicleId || this.ridingFerris || this.operatingCrane) this.exitVehicle(true);
     if (this.currentLocation !== 'outdoor') {
       this.exitToTown({ x, z });
       return;
@@ -454,6 +590,8 @@ export class TownEngine {
     else if (item.type === 'barn') this.callbacks.onBarnInteract?.(item.barnId, item.x, item.z);
     else if (item.type === 'villager') this.callbacks.onVillagerTalk?.(item.villagerIndex);
     else if (item.type === 'vehicle') this.callbacks.onVehicleBoardRequest?.(item.vehicleId);
+    else if (item.type === 'ferris_ride') this.callbacks.onFerrisRideRequest?.();
+    else if (item.type === 'crane') this.startCraneMode();
     else if (item.type === 'chest') this.callbacks.onChestOpen?.(item.chest);
     else if (item.type === 'action') this.callbacks.onInteriorAction(item.action);
   }
@@ -483,6 +621,37 @@ export class TownEngine {
   }
 
   updateVehicleMovement(dt) {
+    // 1. Scenic Steam Train driving along perimeter loop or out-of-town viaduct!
+    if (this.activeVehicleId === 'train') {
+      const tr = this.townWorld.scenicTrain;
+      let throttle = 0;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) throttle += 1;
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) throttle -= 1;
+
+      const targetSpd = throttle * 22.0;
+      tr.speed += (targetSpd - tr.speed) * Math.min(1, dt * 3.5);
+      const curve = tr.route === 'excursion' ? tr.excursionCurve : tr.loopCurve;
+      const len = curve.getLength();
+      tr.u = ((tr.u + (tr.speed * dt) / len) % 1 + 1) % 1;
+      this.townWorld.updateScenicTrainVisual();
+
+      const head = tr.cars[0];
+      this.tangtang.group.position.set(head.position.x, head.position.y + 1.55, head.position.z);
+      this.tangtang.group.rotation.y = head.rotation.y;
+      this.tangtang.update(dt, 0);
+
+      if (Math.abs(tr.speed) > 4 && Math.random() < 0.22) {
+        this.spawnParticles(head.position.x, head.position.y + 2.6, head.position.z, 0xffffff, 1);
+      }
+
+      this.callbacks.onVehicleTelemetry?.({
+        speedKmh: Math.round(Math.abs(tr.speed) * 3.5),
+        altitude: 0,
+        isAir: false,
+      });
+      return;
+    }
+
     const v = this.townWorld.vehicles[this.activeVehicleId];
     if (!v) return;
 
@@ -495,7 +664,6 @@ export class TownEngine {
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) steer -= 1;
 
     if (def.type === 'air') {
-      // === FREE 3D HELICOPTER FLIGHT! ===
       const ascend = this.keys.has('Space') || this.keys.has('KeyR') || this.holdAscend;
       const descend = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.keys.has('KeyF') || this.holdDescend;
 
@@ -520,18 +688,16 @@ export class TownEngine {
       const nextX = v.group.position.x + fx * this.vehicleSpeed * dt;
       const nextZ = v.group.position.z + fz * this.vehicleSpeed * dt;
 
-      if (Math.hypot(nextX, nextZ) < 88) {
+      if (Math.hypot(nextX, nextZ) < 115) {
         if (this.vehicleAlt > 3.5 || !this.isBlocked(nextX, nextZ)) {
           v.group.position.x = nextX;
           v.group.position.z = nextZ;
         }
       }
       v.group.position.y = this.vehicleAlt;
-      // Realistic helicopter pitch & roll banking!
       v.group.rotation.x = (this.vehicleSpeed / def.speed) * 0.22;
       v.group.rotation.z = steer * 0.18;
 
-      // Check Sky Rings collision!
       this.townWorld.skyRings.forEach((ring) => {
         if (ring.cooldown > 0) return;
         const dist = v.group.position.distanceTo(ring.mesh.position);
@@ -543,7 +709,6 @@ export class TownEngine {
         }
       });
     } else {
-      // === GROUND VEHICLE DRIVING (Bicycle / Car / Bus / Police) ===
       const targetSpd = throttle * def.speed;
       this.vehicleSpeed += (targetSpd - this.vehicleSpeed) * Math.min(1, dt * 5.2);
       const dirSign = this.vehicleSpeed >= -0.2 ? 1 : -1;
@@ -563,9 +728,20 @@ export class TownEngine {
       v.wheels.forEach((w) => {
         w.rotation.x += this.vehicleSpeed * dt * 2.2;
       });
+      if (v.rollerDrum) {
+        v.rollerDrum.rotation.x += this.vehicleSpeed * dt * 1.8;
+      }
+      if (v.actionAnim > 0) {
+        v.actionAnim = Math.max(0, v.actionAnim - dt);
+        const swing = Math.sin((v.actionAnim / 1.4) * Math.PI);
+        if (v.armPivot) v.armPivot.rotation.x = swing * 0.55;
+        if (v.dumpBed) v.dumpBed.rotation.x = -swing * 0.65;
+      } else {
+        if (v.armPivot) v.armPivot.rotation.x *= 0.85;
+        if (v.dumpBed) v.dumpBed.rotation.x *= 0.85;
+      }
     }
 
-    // Seat Tangtang inside/onto the vehicle
     const off = def.seatOffset;
     const cos = Math.cos(v.group.rotation.y);
     const sin = Math.sin(v.group.rotation.y);
@@ -586,6 +762,49 @@ export class TownEngine {
 
   updateMovement(dt) {
     if (this.paused) return;
+
+    // Riding Lakeside Ferris Wheel Gondola!
+    if (this.ridingFerris) {
+      const gondola = this.townWorld.ferrisRideData.gondolas[0];
+      const wp = new THREE.Vector3();
+      gondola.getWorldPosition(wp);
+      this.tangtang.group.position.set(wp.x, wp.y - 0.35, wp.z);
+      this.tangtang.update(dt, 0);
+      this.cameraYaw += dt * 0.22;
+      this.callbacks.onVehicleTelemetry?.({
+        speedKmh: 6,
+        altitude: Math.round(Math.max(0, wp.y)),
+        isAir: true,
+      });
+      return;
+    }
+
+    // Operating Towering Yellow Construction Tower Crane!
+    if (this.operatingCrane) {
+      const tc = this.townWorld.towerCrane;
+      if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) tc.yaw += dt * 0.95;
+      if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) tc.yaw -= dt * 0.95;
+      if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) tc.trolleyZ = Math.min(12.2, tc.trolleyZ + dt * 4.5);
+      if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) tc.trolleyZ = Math.max(3.2, tc.trolleyZ - dt * 4.5);
+      if (this.keys.has('Space') || this.holdAscend) tc.cableLen = Math.max(2.0, tc.cableLen - dt * 5.0);
+      if (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.holdDescend) tc.cableLen = Math.min(14.5, tc.cableLen + dt * 5.0);
+
+      tc.jibPivot.rotation.y = tc.yaw;
+      tc.trolley.position.z = tc.trolleyZ;
+      tc.cable.scale.y = tc.cableLen;
+      tc.cable.position.y = -tc.cableLen / 2;
+      tc.hookGroup.position.y = -tc.cableLen;
+
+      const cp = tc.root.position;
+      this.tangtang.group.position.set(cp.x, 16.5, cp.z);
+      this.tangtang.group.rotation.y = tc.yaw;
+      this.callbacks.onVehicleTelemetry?.({
+        speedKmh: Math.round(tc.trolleyZ),
+        altitude: Math.round(16.8 - tc.cableLen),
+        isAir: true,
+      });
+      return;
+    }
 
     if (this.activeVehicleId) {
       this.updateVehicleMovement(dt);
@@ -682,7 +901,8 @@ export class TownEngine {
 
     // Pet follows Tangtang smoothly outdoors
     if (this.petObj) {
-      const show = this.currentLocation === 'outdoor' && !this.activeVehicleId;
+      const show =
+        this.currentLocation === 'outdoor' && !this.activeVehicleId && !this.ridingFerris && !this.operatingCrane;
       this.petObj.group.visible = show;
       if (show) {
         const target = this.tangtang.group.position;
@@ -705,7 +925,7 @@ export class TownEngine {
   }
 
   updateInteractables() {
-    if (this.activeVehicleId) {
+    if (this.activeVehicleId || this.ridingFerris || this.operatingCrane) {
       this.nearestInteractable = null;
       this.callbacks.onPromptUpdate(null);
       return;
@@ -786,7 +1006,17 @@ export class TownEngine {
     let dist = this.cameraDistance;
     let pitch = this.cameraPitch;
 
-    if (this.activeVehicleId) {
+    if (this.operatingCrane) {
+      dist = 28;
+      pitch = 0.42;
+      targetY = pos.y - 3.5;
+    } else if (this.ridingFerris) {
+      dist = 20;
+      pitch = 0.25;
+    } else if (this.activeVehicleId === 'train') {
+      dist = 23;
+      pitch = 0.48;
+    } else if (this.activeVehicleId) {
       const v = this.townWorld.vehicles[this.activeVehicleId];
       if (v && v.def.type === 'air') {
         dist = 24 + this.vehicleAlt * 0.65;

@@ -67,6 +67,7 @@ export class TownUI {
       btnToggleAudio: document.getElementById('btn-toggle-audio'),
       btnOpenHelp: document.getElementById('btn-open-help'),
       townshipDock: document.getElementById('township-dock'),
+      btnOpenDollhouse: document.getElementById('btn-open-dollhouse'),
       btnOpenGarage: document.getElementById('btn-open-garage'),
       btnOpenHeli: document.getElementById('btn-open-heli'),
       btnOpenTrain: document.getElementById('btn-open-train'),
@@ -83,6 +84,7 @@ export class TownUI {
       vhName: document.getElementById('vh-name'),
       vhSpeed: document.getElementById('vh-speed'),
       vhAlt: document.getElementById('vh-alt'),
+      btnVhSwitch: document.getElementById('btn-vh-switch'),
       btnVhUp: document.getElementById('btn-vh-up'),
       btnVhDown: document.getElementById('btn-vh-down'),
       btnVhHorn: document.getElementById('btn-vh-horn'),
@@ -119,7 +121,7 @@ export class TownUI {
       this.els.questPanel.classList.remove('hidden');
       this.els.townshipDock.classList.remove('hidden');
       this.engine.setPaused(false);
-      this.showToast('欢迎来到《棠棠的小镇》！点左侧【🚗 载具】可随时驾驶汽车/警车/直升机飞上蓝天！', 'success');
+      this.showToast('欢迎来到《棠棠的小镇》！点左侧【🎀 娃娃屋】回家，点【🚗 载具】开火车/工程车/直升机！', 'success');
     });
 
     this.els.btnToggleCam.addEventListener('click', () => {
@@ -140,6 +142,10 @@ export class TownUI {
       this.showToast(`氛围已切换：${labels[next]}`, 'success');
     });
 
+    this.els.btnOpenDollhouse?.addEventListener('click', () => {
+      sound.playDoor();
+      this.engine.enterBuilding('dollhouse');
+    });
     this.els.btnOpenGarage.addEventListener('click', () => this.openGarageModal());
     this.els.btnOpenHeli.addEventListener('click', () => this.openHeliOrdersModal());
     this.els.btnOpenTrain.addEventListener('click', () => this.openTrainStationModal());
@@ -157,7 +163,8 @@ export class TownUI {
       }
     });
 
-    // Vehicle HUD buttons (support press-and-hold for helicopter ascend/descend!)
+    // Vehicle HUD buttons (support press-and-hold for helicopter/crane ascend/descend!)
+    this.els.btnVhSwitch?.addEventListener('click', () => this.engine.switchTrainRoute());
     this.els.btnVhUp.addEventListener('pointerdown', () => (this.engine.holdAscend = true));
     this.els.btnVhUp.addEventListener('pointerup', () => (this.engine.holdAscend = false));
     this.els.btnVhUp.addEventListener('pointerleave', () => (this.engine.holdAscend = false));
@@ -243,11 +250,36 @@ export class TownUI {
     this.els.vhEmoji.textContent = vehicleDef.emoji;
     this.els.vhName.textContent = vehicleDef.name;
     const isAir = vehicleDef.type === 'air';
-    this.els.vhAlt.classList.toggle('hidden', !isAir);
-    this.els.btnVhUp.classList.toggle('hidden', !isAir);
-    this.els.btnVhDown.classList.toggle('hidden', !isAir);
-    this.els.btnVhHorn.textContent = vehicleDef.id === 'police' ? '🚨 警灯/警笛' : isAir ? '📡 呼叫塔台' : '📢 鸣笛';
-    this.els.btnVhExit.textContent = isAir ? '🛬 自由降落' : '🚶 下车';
+    const isRail = vehicleDef.type === 'rail';
+    const isCrane = vehicleDef.type === 'crane';
+    const isFerris = vehicleDef.type === 'ferris';
+
+    this.els.vhAlt.classList.toggle('hidden', !isAir && !isCrane && !isFerris);
+    this.els.btnVhSwitch?.classList.toggle('hidden', !isRail);
+    this.els.btnVhUp.classList.toggle('hidden', !isAir && !isCrane);
+    this.els.btnVhDown.classList.toggle('hidden', !isAir && !isCrane);
+    this.els.btnVhUp.textContent = isCrane ? '⬆️ 收钩' : '⬆️ 上升';
+    this.els.btnVhDown.textContent = isCrane ? '⬇️ 放钩' : '⬇️ 下降';
+
+    if (vehicleDef.id === 'police') this.els.btnVhHorn.textContent = '🚨 警灯/警笛';
+    else if (isAir) this.els.btnVhHorn.textContent = '📡 呼叫塔台';
+    else if (isRail) this.els.btnVhHorn.textContent = '🚂 蒸汽鸣笛';
+    else if (isCrane) this.els.btnVhHorn.textContent = '🏗️ 吊装建材';
+    else if (isFerris) this.els.btnVhHorn.textContent = '📸 高空拍照';
+    else if (vehicleDef.id === 'excavator') this.els.btnVhHorn.textContent = '🚜 挥臂挖掘';
+    else if (vehicleDef.id === 'dumptruck') this.els.btnVhHorn.textContent = '🚚 举斗卸货';
+    else if (vehicleDef.id === 'roller') this.els.btnVhHorn.textContent = '🚧 平整道路';
+    else this.els.btnVhHorn.textContent = '📢 鸣笛';
+
+    this.els.btnVhExit.textContent = isAir
+      ? '🛬 自由降落'
+      : isRail
+      ? '🚶 下火车'
+      : isCrane
+      ? '🚶 离开塔吊'
+      : isFerris
+      ? '🎡 下摩天轮'
+      : '🚶 下车';
     this.els.vehicleHud.classList.remove('hidden');
   }
 
@@ -289,7 +321,7 @@ export class TownUI {
       this.els.hudLocationText.textContent = `${b.emoji} ${b.name} · 室内`;
       this.els.btnExitRoom.classList.remove('hidden');
       if (firstVisit) {
-        this.showToast(`✨ 首次探索【${b.name}】！小镇繁荣度 +2（已探索 ${this.gs.state.roomsVisited.length}/12）`, 'gold');
+        this.showToast(`✨ 首次探索【${b.name}】！小镇繁荣度 +2（已探索 ${this.gs.state.roomsVisited.length}/13）`, 'gold');
       }
     }
   }
@@ -1479,7 +1511,7 @@ export class TownUI {
     );
   }
 
-  // === GRAND 12-ROOM DISTRICT MAP MODAL ===
+  // === GRAND 13-ROOM DISTRICT MAP MODAL ===
   openMapModal() {
     const s = this.gs.state;
     let filterDistrict = '全部';
@@ -1487,11 +1519,13 @@ export class TownUI {
 
     const render = (body) => {
       body.innerHTML = `
-        <div class="hot-banner">
-          <span>🗺️ 探索进度：已走进 <strong>${s.roomsVisited.length} / 12</strong> 个小镇房间</span>
-          <div style="display:flex;gap:6px;">
-            <button class="btn-secondary" id="btn-go-farm">🌱 去开心农场</button>
-            <button class="btn-secondary" id="btn-go-plaza">⛲ 回中心广场</button>
+        <div class="hot-banner" style="flex-wrap:wrap;gap:8px;">
+          <span>🗺️ 探索进度：已走进 <strong>${s.roomsVisited.length} / 13</strong> 个小镇房间</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-secondary" id="btn-go-construction">🏗️ 建筑工地</button>
+            <button class="btn-secondary" id="btn-go-ferris">🎡 摩天轮</button>
+            <button class="btn-secondary" id="btn-go-farm">🌱 开心农场</button>
+            <button class="btn-secondary" id="btn-go-plaza">⛲ 中心广场</button>
           </div>
         </div>
         <div class="tab-bar" id="map-tabs">
@@ -1502,6 +1536,14 @@ export class TownUI {
         <div class="card-grid" id="map-grid"></div>
       `;
 
+      body.querySelector('#btn-go-construction').addEventListener('click', () => {
+        this.closeModal();
+        this.engine.teleportOutdoor(-32, 22, '🏗️ 小镇建筑工地（塔吊与工程车）');
+      });
+      body.querySelector('#btn-go-ferris').addEventListener('click', () => {
+        this.closeModal();
+        this.engine.teleportOutdoor(34, 37.5, '🎡 湖畔摩天轮售票亭');
+      });
       body.querySelector('#btn-go-farm').addEventListener('click', () => {
         this.closeModal();
         this.engine.teleportOutdoor(-19, 12, '🌱 开心农场');
@@ -1552,7 +1594,7 @@ export class TownUI {
         });
     };
 
-    this.openModal('🗺️', '棠棠的小镇全景地图（12 栋建筑）', '既可以自由漫步一整天，也可以按街区快速前往任意房间！', render, 'map');
+    this.openModal('🗺️', '棠棠的小镇全景地图（13 栋建筑）', '含棠棠的梦幻娃娃屋、建筑工地与湖畔摩天轮，一键直达！', render, 'map');
   }
 
   // === TOWNSHIP HELICOPTER ORDERS MODAL ===
@@ -1812,7 +1854,7 @@ export class TownUI {
       const s = this.gs.state;
       body.innerHTML = `
         <div class="hot-banner">
-          <span>🚗 5 款 3D 载具均停放在小镇各处，也可以在这里直接<strong>一键召唤驾驶</strong>！</span>
+          <span>🚗 9 款 3D 载具（含蒸汽火车、直升机与 3 款工地工程车），支持随时<strong>一键召唤驾驶</strong>！</span>
           <span>金币：🪙 <strong>${s.coins}</strong></span>
         </div>
         <div class="card-grid" id="garage-grid"></div>
@@ -1829,13 +1871,29 @@ export class TownUI {
             <div class="item-info">
               <h3>${v.name}</h3>
               <p>${v.desc}</p>
-              <div class="item-meta">${v.type === 'air' ? '✈️ 自由 3D 飞行与任意降落' : `⚡ 极速 ${Math.round(v.speed * 3.2)} km/h`}</div>
+              <div class="item-meta">${
+                v.type === 'air'
+                  ? '✈️ 自由 3D 飞行与任意降落'
+                  : v.type === 'rail'
+                  ? '🚂 环镇铁轨 + 驶出小镇跨海线'
+                  : `⚡ 极速 ${Math.round(v.speed * 3.2)} km/h`
+              }</div>
             </div>
           </div>
           <div class="item-card-footer">
             <span class="price-tag">${owned ? '已拥有' : `🪙 ${v.cost}`}</span>
             <button class="${active ? 'btn-secondary' : owned ? 'btn-primary' : 'btn-mint'}" ${!owned && s.coins < v.cost ? 'disabled' : ''}>
-              ${active ? '正在驾驶中' : owned ? (v.type === 'air' ? '🚁 立即登机起飞' : '🚗 一键召唤驾驶') : '购买并驾驶'}
+              ${
+                active
+                  ? '正在驾驶中'
+                  : owned
+                  ? v.type === 'air'
+                    ? '🚁 立即登机起飞'
+                    : v.type === 'rail'
+                    ? '🚂 登上火车出发'
+                    : '🚗 一键召唤驾驶'
+                  : '购买并驾驶'
+              }
             </button>
           </div>
         `;
